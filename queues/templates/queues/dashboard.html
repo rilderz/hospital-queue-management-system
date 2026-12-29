@@ -1,0 +1,652 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Queue Management | Hospital System</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f6fa;
+            color: #263247;
+        }
+
+        header {
+            background: #173b68;
+            color: white;
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 22px;
+        }
+
+        header a {
+            color: white;
+            text-decoration: none;
+        }
+
+        header a:hover {
+            text-decoration: underline;
+        }
+
+        main {
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        .top-section {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .top-section h2 {
+            margin: 0 0 6px;
+        }
+
+        .top-section p {
+            margin: 0;
+            color: #64748b;
+        }
+
+        .department-form {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        select,
+        button,
+        input {
+            padding: 11px 15px;
+            border-radius: 6px;
+            border: 1px solid #d5dce6;
+            font-size: 14px;
+        }
+
+        button {
+            background: #1769aa;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #12558b;
+        }
+
+        button:focus-visible,
+        input:focus-visible,
+        select:focus-visible {
+            outline: 3px solid #93c5fd;
+            outline-offset: 2px;
+        }
+
+        .call-button {
+            background: #16834a;
+        }
+
+        .call-button:hover {
+            background: #116638;
+        }
+
+        .start-button {
+            background: #1769aa;
+        }
+
+        .complete-button {
+            background: #16834a;
+        }
+
+        .ticket-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .ticket-actions form {
+            margin: 0;
+        }
+
+        .messages {
+            margin-bottom: 20px;
+        }
+
+        .message {
+            padding: 13px 16px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            background: #e0f2fe;
+            color: #075985;
+        }
+
+        .message.success {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .message.error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .message.warning {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+            margin-bottom: 28px;
+        }
+
+        .summary-card {
+            background: white;
+            padding: 22px;
+            border-radius: 9px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        }
+
+        .summary-card span {
+            display: block;
+            color: #64748b;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+
+        .summary-card strong {
+            font-size: 30px;
+        }
+
+        .section {
+            background: white;
+            padding: 22px;
+            border-radius: 9px;
+            margin-bottom: 22px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        }
+
+        .section h3 {
+            margin-top: 0;
+            margin-bottom: 18px;
+        }
+
+        .ticket {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            padding: 18px 0;
+            border-bottom: 1px solid #edf0f4;
+        }
+
+        .ticket:last-child {
+            border-bottom: none;
+        }
+
+        .ticket-number {
+            font-weight: bold;
+            color: #173b68;
+            font-size: 16px;
+        }
+
+        .patient-name {
+            margin-top: 5px;
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .priority {
+            display: inline-block;
+            font-size: 12px;
+            padding: 6px 10px;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+
+        .priority-0 {
+            background: #e2e8f0;
+            color: #334155;
+        }
+
+        .priority-1 {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .priority-2 {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .priority-form {
+            width: 100%;
+            max-width: 430px;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            padding: 14px;
+            margin-top: 14px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+        }
+
+        .priority-form label {
+            font-size: 13px;
+            font-weight: bold;
+            color: #475569;
+        }
+
+        .priority-form select,
+        .priority-form input {
+            width: 100%;
+            background: white;
+        }
+
+        .priority-form button {
+            align-self: flex-start;
+            margin-top: 3px;
+        }
+
+        .priority-hint {
+            color: #64748b;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .ticket-main {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .ticket-details {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .empty {
+            color: #64748b;
+            padding: 12px 0;
+        }
+
+        .empty-department {
+            background: white;
+            padding: 25px;
+            border-radius: 9px;
+            color: #64748b;
+        }
+
+        @media (max-width: 650px) {
+            main {
+                padding: 0 14px;
+            }
+
+            .summary {
+                grid-template-columns: 1fr;
+            }
+
+            .ticket {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .ticket-main {
+                width: 100%;
+            }
+
+            .ticket-actions {
+                width: 100%;
+            }
+
+            .priority-form {
+                max-width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Hospital Queue Management System</h1>
+    <a href="{% url 'staff_dashboard' %}">Back to Dashboard</a>
+</header>
+
+<main>
+
+    <div class="top-section">
+        <div>
+            <h2>Queue Management</h2>
+            <p>Monitor and manage outpatient department queues.</p>
+        </div>
+
+        <form method="GET" class="department-form">
+            <select name="department" aria-label="Select department" required>
+                {% for department in departments %}
+                    <option
+                        value="{{ department.pk }}"
+                        {% if selected_department.pk == department.pk %}selected{% endif %}
+                    >
+                        {{ department.name }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <button type="submit">View Queue</button>
+        </form>
+    </div>
+
+    {% if messages %}
+        <div class="messages" aria-live="polite">
+            {% for message in messages %}
+                <div class="message {{ message.tags }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if selected_department %}
+
+        <div class="summary">
+
+            <div class="summary-card">
+                <span>Waiting Patients</span>
+                <strong>{{ waiting_tickets.count }}</strong>
+            </div>
+
+            <div class="summary-card">
+                <span>Called Patients</span>
+                <strong>{{ called_tickets.count }}</strong>
+            </div>
+
+            <div class="summary-card">
+                <span>Currently In Service</span>
+                <strong>{{ in_service_tickets.count }}</strong>
+            </div>
+
+        </div>
+
+
+        {% if can_undo_priority %}
+            <section class="section">
+                <h3>Priority Change Administration</h3>
+
+                <p class="priority-hint">
+                    Undo the most recent eligible priority change in this department.
+                    Changes are reversed using Last-In, First-Out (LIFO) order.
+                    The original audit record is preserved.
+                </p>
+
+                <form
+                    method="POST"
+                    action="{% url 'queues:undo_priority' %}"
+                    onsubmit="return confirm('Are you sure you want to undo the latest priority change in this department?');"
+                >
+                    {% csrf_token %}
+
+                    <input
+                        type="hidden"
+                        name="department_id"
+                        value="{{ selected_department.pk }}"
+                    >
+
+                    <button type="submit">
+                        Undo Latest Priority Change
+                    </button>
+                </form>
+            </section>
+        {% endif %}
+
+
+        <section class="section">
+            <h3>Waiting Queue — {{ selected_department.name }}</h3>
+
+            {% for ticket in waiting_tickets %}
+
+                <div class="ticket">
+                    <div class="ticket-main">
+
+                        <div class="ticket-details">
+                            <div>
+                                <div class="ticket-number">
+                                    {{ ticket.ticket_number }}
+                                </div>
+
+                                <div class="patient-name">
+                                    {{ ticket.visit.patient.first_name }}
+                                    {{ ticket.visit.patient.last_name }}
+                                </div>
+                            </div>
+
+                            <span class="priority priority-{{ ticket.priority }}">
+                                {{ ticket.get_priority_display }}
+                            </span>
+                        </div>
+
+                        {% if can_change_priority %}
+                            <form
+                                method="POST"
+                                action="{% url 'queues:change_priority' ticket.id %}"
+                                class="priority-form"
+                            >
+                                {% csrf_token %}
+
+                                <input
+                                    type="hidden"
+                                    name="department_id"
+                                    value="{{ selected_department.pk }}"
+                                >
+
+                                <label for="priority-{{ ticket.id }}">
+                                    Clinical Priority
+                                </label>
+
+                                <select
+                                    name="priority"
+                                    id="priority-{{ ticket.id }}"
+                                    required
+                                >
+                                    <option
+                                        value="0"
+                                        {% if ticket.priority == 0 %}selected{% endif %}
+                                    >
+                                        Routine
+                                    </option>
+
+                                    <option
+                                        value="1"
+                                        {% if ticket.priority == 1 %}selected{% endif %}
+                                    >
+                                        Priority
+                                    </option>
+
+                                    <option
+                                        value="2"
+                                        {% if ticket.priority == 2 %}selected{% endif %}
+                                    >
+                                        Urgent
+                                    </option>
+                                </select>
+
+                                <label for="justification-{{ ticket.id }}">
+                                    Clinical Justification
+                                </label>
+
+                                <input
+                                    type="text"
+                                    name="justification"
+                                    id="justification-{{ ticket.id }}"
+                                    placeholder="Explain the clinical reason"
+                                    maxlength="500"
+                                    required
+                                >
+
+                                <span class="priority-hint">
+                                    Priority changes must be supported by a
+                                    clinical reason and are recorded in the audit history.
+                                </span>
+
+                                <button type="submit">
+                                    Update Priority
+                                </button>
+                            </form>
+                        {% endif %}
+
+                    </div>
+                </div>
+
+            {% empty %}
+                <p class="empty">No patients are currently waiting.</p>
+            {% endfor %}
+
+            {% if waiting_tickets %}
+                <form method="POST" action="{% url 'queues:call_next' %}">
+                    {% csrf_token %}
+
+                    <input
+                        type="hidden"
+                        name="department_id"
+                        value="{{ selected_department.pk }}"
+                    >
+
+                    <button type="submit" class="call-button">
+                        Call Next Patient
+                    </button>
+                </form>
+            {% endif %}
+        </section>
+
+        <section class="section">
+            <h3>Called Patients</h3>
+
+            {% for ticket in called_tickets %}
+
+                <div class="ticket">
+                    <div class="ticket-main">
+                        <div class="ticket-number">
+                            {{ ticket.ticket_number }}
+                        </div>
+
+                        <div class="patient-name">
+                            {{ ticket.visit.patient.first_name }}
+                            {{ ticket.visit.patient.last_name }}
+                        </div>
+                    </div>
+
+                    <div class="ticket-actions">
+                        <span class="priority priority-1">Called</span>
+
+                        {% if request.user.role == 'NURSE' or request.user.role == 'DOCTOR' or request.user.role == 'LABORATORY' or request.user.role == 'PHARMACIST' %}
+                            <form
+                                method="POST"
+                                action="{% url 'queues:start_service' ticket.id %}"
+                            >
+                                {% csrf_token %}
+
+                                <input
+                                    type="hidden"
+                                    name="department_id"
+                                    value="{{ selected_department.pk }}"
+                                >
+
+                                <button type="submit" class="start-button">
+                                    Start Service
+                                </button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+
+            {% empty %}
+                <p class="empty">No patients have been called.</p>
+            {% endfor %}
+        </section>
+
+        <section class="section">
+            <h3>Patients Currently Receiving Service</h3>
+
+            {% for ticket in in_service_tickets %}
+
+                <div class="ticket">
+                    <div class="ticket-main">
+                        <div class="ticket-number">
+                            {{ ticket.ticket_number }}
+                        </div>
+
+                        <div class="patient-name">
+                            {{ ticket.visit.patient.first_name }}
+                            {{ ticket.visit.patient.last_name }}
+                        </div>
+                    </div>
+
+                    <div class="ticket-actions">
+                        <span class="priority priority-0">In Service</span>
+
+                        {% if request.user.role == 'NURSE' or request.user.role == 'DOCTOR' or request.user.role == 'LABORATORY' or request.user.role == 'PHARMACIST' %}
+                            <form
+                                method="POST"
+                                action="{% url 'queues:complete_service' ticket.id %}"
+                            >
+                                {% csrf_token %}
+
+                                <input
+                                    type="hidden"
+                                    name="department_id"
+                                    value="{{ selected_department.pk }}"
+                                >
+
+                                <button type="submit" class="complete-button">
+                                    Complete Service
+                                </button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+
+            {% empty %}
+                <p class="empty">
+                    No patients are currently receiving service.
+                </p>
+            {% endfor %}
+        </section>
+
+    {% else %}
+
+        <div class="empty-department">
+            No active departments are available.
+            Create or activate a department first.
+        </div>
+
+    {% endif %}
+
+</main>
+
+</body>
+</html>

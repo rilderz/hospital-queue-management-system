@@ -1,0 +1,104 @@
+from django.contrib import admin
+
+from .models import (
+    Department,
+    QueueTicket,
+    QueueEvent,
+    QueueUndoAction,
+)
+
+
+@admin.register(Department)
+class DepartmentAdmin(admin.ModelAdmin):
+    list_display = ('name', 'code', 'is_active', 'created_at')
+    search_fields = ('name', 'code')
+    list_filter = ('is_active',)
+    ordering = ('name',)
+
+
+@admin.register(QueueTicket)
+class QueueTicketAdmin(admin.ModelAdmin):
+    list_display = (
+        'ticket_number',
+        'visit',
+        'department',
+        'priority',
+        'status',
+        'created_at',
+    )
+    search_fields = (
+        'ticket_number',
+        'visit__visit_number',
+        'visit__patient__first_name',
+        'visit__patient__last_name',
+    )
+    list_filter = ('department', 'priority', 'status')
+    ordering = ('-created_at',)
+    readonly_fields = (
+        'ticket_number',
+        'created_at',
+        'called_at',
+        'started_at',
+        'completed_at',
+    )
+
+
+@admin.register(QueueEvent)
+class QueueEventAdmin(admin.ModelAdmin):
+    list_display = (
+        'ticket',
+        'event_type',
+        'performed_by',
+        'created_at',
+    )
+    list_filter = ('event_type', 'created_at')
+    search_fields = ('ticket__ticket_number', 'description')
+    readonly_fields = (
+        'ticket',
+        'event_type',
+        'performed_by',
+        'previous_status',
+        'new_status',
+        'previous_priority',
+        'new_priority',
+        'description',
+        'created_at',
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(QueueUndoAction)
+class QueueUndoActionAdmin(admin.ModelAdmin):
+    list_display = (
+        'department',
+        'original_event',
+        'created_by',
+        'created_at',
+        'undone_at',
+        'undone_by',
+    )
+    readonly_fields = (
+        'department',
+        'original_event',
+        'created_by',
+        'created_at',
+        'undone_at',
+        'undone_by',
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

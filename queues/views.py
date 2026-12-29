@@ -1,0 +1,246 @@
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from .models import Department, QueueTicket
+from .services import (
+    NoWaitingTickets,
+    call_next_ticket,
+    start_service,
+    complete_service,
+    change_ticket_priority,
+    undo_latest_priority_change,
+)
+
+
+def queue_redirect(department_id):
+    """Return to the selected department queue."""
+    if department_id:
+        return redirect(f'/queues/?department={department_id}')
+
+    return redirect('queues:dashboard')
+
+
+@login_required
+def queue_dashboard(request):
+    departments = Department.objects.filter(is_active=True)
+    department_id = request.GET.get('department')
+
+    if department_id:
+        department = get_object_or_404(departments, pk=department_id)
+    else:
+        department = departments.first()
+
+    waiting_tickets = QueueTicket.objects.none()
+    called_tickets = QueueTicket.objects.none()
+    in_service_tickets = QueueTicket.objects.none()
+
+    if department:
+        waiting_tickets = (
+            QueueTicket.objects
+            .filter(
+                department=department,
+                status=QueueTicket.Status.WAITING,
+            )
+            .select_related('visit__patient')
+            .order_by('-priority', 'created_at', 'id')
+        )
+
+        called_tickets = (
+            QueueTicket.objects
+            .filter(
+                department=department,
+                status=QueueTicket.Status.CALLED,
+            )
+            .select_related('visit__patient')
+            .order_by('created_at')
+        )
+
+        in_service_tickets = (
+            QueueTicket.objects
+            .filter(
+                department=department,
+                status=QueueTicket.Status.IN_SERVICE,
+            )
+            .select_related('visit__patient')
+            .order_by('created_at')
+        )
+
+    can_change_priority = (
+        department is not None
+        and request.user.role in ['NURSE', 'DOCTOR']
+        and request.user.assigned_department_id == department.pk
+    )
+
+    can_undo_priority = (
+        department is not None
+        and request.user.role in ['ADMIN', 'QUEUE_MANAGER']
+        and (
+            request.user.role == 'ADMIN'
+            or request.user.assigned_department_id == department.pk
+        )
+    )
+
+    return render(
+        request,
+        'queues/dashboard.html',
+        {
+            'departments': departments,
+            'selected_department': department,
+            'waiting_tickets': waiting_tickets,
+            'called_tickets': called_tickets,
+            'in_service_tickets': in_service_tickets,
+            'can_change_priority': can_change_priority,
+            'can_undo_priority': can_undo_priority,
+        },
+    )
+
+
+@login_required
+@require_POST
+def call_next(request):
+    department_id = request.POST.get('department_id')
+
+    if not department_id:
+        messages.error(request, 'Please select a department.')
+        return queue_redirect(None)
+
+    try:
+        ticket = call_next_ticket(
+            department_id=department_id,
+            actor=request.user,
+        )
+
+        messages.success(
+            request,
+            f'Patient ticket {ticket.ticket_number} has been called.',
+        )
+
+    except NoWaitingTickets:
+        messages.warning(
+            request,
+            'There are no waiting patients in this department.',
+        )
+
+    except (PermissionError, ValueError) as error:
+        messages.error(request, str(error))
+
+    return queue_redirect(department_id)
+
+
+@login_required
+@require_POST
+def start_patient_service(request, ticket_id):
+    department_id = request.POST.get('department_id')
+
+    try:
+        ticket = start_service(
+            ticket_id=ticket_id,
+            actor=request.user,
+        )
+
+        messages.success(
+            request,
+            f'Service started for ticket {ticket.ticket_number}.',
+        )
+
+    except (PermissionError, ValueError) as error:
+        messages.error(request, str(error))
+
+    except QueueTicket.DoesNotExist:
+        messages.error(request, 'The requested ticket does not exist.')
+
+    return queue_redirect(department_id)
+
+
+@login_required
+@require_POST
+def complete_patient_service(request, ticket_id):
+    department_id = request.POST.get('department_id')
+
+    try:
+        ticket = complete_service(
+            ticket_id=ticket_id,
+            actor=request.user,
+        )
+
+        messages.success(
+            request,
+            f'Service completed for ticket {ticket.ticket_number}.',
+        )
+
+    except (PermissionError, ValueError) as error:
+        messages.error(request, str(error))
+
+    except QueueTicket.DoesNotExist:
+        messages.error(request, 'The requested ticket does not exist.')
+
+    return queue_redirect(department_id)
+
+
+@login_required
+@require_POST
+def change_priority(request, ticket_id):
+    """Change the clinical priority of a waiting patient."""
+
+    department_id = request.POST.get('department_id')
+    new_priority = request.POST.get('priority')
+    justification = request.POST.get('justification', '').strip()
+
+    try:
+        ticket = change_ticket_priority(
+            ticket_id=ticket_id,
+            new_priority=new_priority,
+            actor=request.user,
+            justification=justification,
+        )
+
+        messages.success(
+            request,
+            f'Priority updated for ticket {ticket.ticket_number}.',
+        )
+
+    except (PermissionError, ValueError) as error:
+        messages.error(request, str(error))
+
+    except QueueTicket.DoesNotExist:
+        messages.error(request, 'The requested ticket does not exist.')
+
+    return queue_redirect(department_id)
+
+
+@login_required
+@require_POST
+def undo_priority(request):
+    """Undo the latest eligible priority change using LIFO."""
+
+    department_id = request.POST.get('department_id')
+
+    if not department_id:
+        messages.error(request, 'Please select a department.')
+        return queue_redirect(None)
+
+    try:
+        ticket = undo_latest_priority_change(
+            department_id=department_id,
+            actor=request.user,
+        )
+
+        messages.success(
+            request,
+            (
+                f'Priority change for ticket {ticket.ticket_number} '
+                f'was undone. Restored priority: '
+                f'{ticket.get_priority_display()}.'
+            ),
+        )
+
+    except (PermissionError, ValueError) as error:
+        messages.error(request, str(error))
+
+    except QueueTicket.DoesNotExist:
+        messages.error(request, 'The requested ticket does not exist.')
+
+    return queue_redirect(department_id)

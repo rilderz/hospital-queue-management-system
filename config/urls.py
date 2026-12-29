@@ -1,0 +1,16 @@
+from django.contrib import admin
+from django.urls import include, path
+from django.shortcuts import redirect
+
+def home(request):
+    if request.user.is_authenticated:
+        return redirect('patient_list')
+    return redirect('staff_login')
+
+urlpatterns = [
+    path('', home, name='home'),
+    path('admin/', admin.site.urls),
+    path('accounts/', include('accounts.urls')),
+    path('patients/', include('patients.urls')),
+    path('queues/', include('queues.urls')),
+]

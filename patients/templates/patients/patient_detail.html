@@ -1,0 +1,295 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patient Profile | Hospital Queue System</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f3f6fa;
+            color: #263445;
+        }
+
+        header {
+            background: #123b5d;
+            color: white;
+            padding: 20px 7%;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 22px;
+        }
+
+        main {
+            max-width: 1050px;
+            margin: 35px auto;
+            padding: 0 20px;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 22px;
+        }
+
+        .topbar h2 {
+            color: #123b5d;
+        }
+
+        .button {
+            display: inline-block;
+            padding: 11px 16px;
+            background: #176b9b;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .button.secondary {
+            background: #526579;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 9px;
+            margin-bottom: 22px;
+            box-shadow: 0 3px 15px rgba(0,0,0,.05);
+        }
+
+        .card h3 {
+            color: #315a78;
+            margin-top: 0;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #e5ebf0;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .detail label {
+            display: block;
+            color: #687789;
+            font-size: 12px;
+            margin-bottom: 6px;
+        }
+
+        .detail p {
+            margin: 0;
+            font-size: 15px;
+            font-weight: bold;
+            overflow-wrap: anywhere;
+        }
+
+        .patient-number {
+            color: #176b9b;
+            font-size: 14px;
+            margin-top: 5px;
+        }
+
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 550px;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 13px;
+            border-bottom: 1px solid #e8edf2;
+            font-size: 14px;
+        }
+
+        th {
+            background: #edf3f8;
+            color: #315a78;
+        }
+
+        .empty {
+            text-align: center;
+            padding: 25px;
+            color: #687789;
+        }
+
+        @media (max-width: 650px) {
+            .details-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .card {
+                padding: 18px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Hospital Queue Management System</h1>
+</header>
+
+<main>
+
+    <div class="topbar">
+        <div>
+            <h2>Patient Profile</h2>
+            <div class="patient-number">
+                {{ patient.patient_number }}
+            </div>
+        </div>
+
+        <div>
+            <a href="{% url 'patient_list' %}" class="button secondary">
+                Back to Patients
+            </a>
+        </div>
+    </div>
+
+    <section class="card">
+
+        <h3>Personal Information</h3>
+
+        <div class="details-grid">
+
+            <div class="detail">
+                <label>Full Name</label>
+                <p>
+                    {{ patient.first_name }}
+                    {{ patient.middle_name }}
+                    {{ patient.last_name }}
+                </p>
+            </div>
+
+            <div class="detail">
+                <label>Date of Birth</label>
+                <p>{{ patient.date_of_birth|date:"d F Y"|default:"Not provided" }}</p>
+            </div>
+
+            <div class="detail">
+                <label>Gender</label>
+                <p>{{ patient.get_gender_display }}</p>
+            </div>
+
+            <div class="detail">
+                <label>Registration Date</label>
+                <p>{{ patient.created_at|date:"d F Y, H:i" }}</p>
+            </div>
+
+        </div>
+
+    </section>
+    <a href="{% url 'visit_register' patient.pk %}" class="button">
+        Register New Visit
+    </a>
+
+    <section class="card">
+
+        <h3>Contact Information</h3>
+
+        <div class="details-grid">
+
+            <div class="detail">
+                <label>Phone Number</label>
+                <p>{{ patient.phone_number|default:"Not provided" }}</p>
+            </div>
+
+            <div class="detail">
+                <label>Email Address</label>
+                <p>{{ patient.email|default:"Not provided" }}</p>
+            </div>
+
+            <div class="detail">
+                <label>Residential Address</label>
+                <p>{{ patient.address|default:"Not provided" }}</p>
+            </div>
+
+        </div>
+
+    </section>
+
+    <section class="card">
+
+        <h3>Emergency Contact</h3>
+
+        <div class="details-grid">
+
+            <div class="detail">
+                <label>Contact Name</label>
+                <p>{{ patient.emergency_contact_name|default:"Not provided" }}</p>
+            </div>
+
+            <div class="detail">
+                <label>Contact Phone</label>
+                <p>{{ patient.emergency_contact_phone|default:"Not provided" }}</p>
+            </div>
+
+        </div>
+
+    </section>
+
+    <section class="card">
+
+        <h3>Outpatient Visit History</h3>
+
+        <div class="table-container">
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>Visit Number</th>
+                        <th>Date</th>
+                        <th>Reason for Visit</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for visit in visits %}
+                    <tr>
+                        <td>{{ visit.visit_number }}</td>
+                        <td>{{ visit.visit_date|date:"d M Y, H:i" }}</td>
+                        <td>{{ visit.reason_for_visit }}</td>
+                        <td>{{ visit.get_status_display }}</td>
+                    </tr>
+
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="empty">
+                            No outpatient visits recorded.
+                        </td>
+                    </tr>
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+        </div>
+
+    </section>
+
+</main>
+
+</body>
+</html>
