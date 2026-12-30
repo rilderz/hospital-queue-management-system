@@ -1,4 +1,4 @@
-
+from clinical.models import TriageAssessment
 from django.db import transaction
 from django.utils import timezone
 
@@ -113,16 +113,18 @@ class NoWaitingTickets(Exception):
     """Raised when a department has no waiting patients."""
 
 
+
 # ============================================================
 # 2. CREATE QUEUE TICKET
 # ============================================================
+
 
 @transaction.atomic
 def create_queue_ticket(visit_id, department_id, actor=None):
 
     require_role(
         actor,
-        ['ADMIN', 'RECEPTIONIST', 'QUEUE_MANAGER'],
+        ['ADMIN', 'RECEPTIONIST', 'QUEUE_MANAGER', 'NURSE'],
         'register a patient in the queue',
     )
 
@@ -138,9 +140,25 @@ def create_queue_ticket(visit_id, department_id, actor=None):
             "The selected department does not exist or is inactive."
         )
 
-    require_department_access(
-        actor, department, 'register patients'
+    # Receptionist exception: initial Triage ticket during intake.
+    is_reception_intake_to_triage = (
+        actor.role == 'RECEPTIONIST'
+        and actor.assigned_department_id is not None
+        and actor.assigned_department.code == 'OPD'
+        and department.code == 'TRIAGE'
     )
+
+    # Nurse exception: route a visit from completed Triage to OPD.
+    is_nurse_triage_to_opd = (
+        actor.role == 'NURSE'
+        and actor.assigned_department_id == department.pk
+        and department.code == 'OPD'
+    )
+
+    if not is_reception_intake_to_triage and not is_nurse_triage_to_opd:
+        require_department_access(
+            actor, department, 'register patients'
+        )
 
     visit = (
         Visit.objects
@@ -160,6 +178,36 @@ def create_queue_ticket(visit_id, department_id, actor=None):
             "Cannot create a queue ticket for a completed "
             "or cancelled visit."
         )
+
+    if is_nurse_triage_to_opd:
+        triage_department = Department.objects.filter(
+            code='TRIAGE',
+            is_active=True,
+        ).first()
+
+        if triage_department is None:
+            raise ValueError("The Triage department is unavailable.")
+
+        if not TriageAssessment.objects.filter(
+            visit=visit,
+            assessed_by__isnull=False,
+        ).exists():
+            raise ValueError(
+                "A completed clinical triage assessment is required "
+                "before routing this visit to OPD."
+            )
+
+        triage_ticket_exists = QueueTicket.objects.filter(
+            visit=visit,
+            department=triage_department,
+            status=QueueTicket.Status.COMPLETED,
+        ).exists()
+
+        if not triage_ticket_exists:
+            raise ValueError(
+                "The Triage queue ticket must be completed "
+                "before routing the patient to OPD."
+            )
 
     existing_ticket = QueueTicket.objects.filter(
         visit=visit,
@@ -199,6 +247,7 @@ def create_queue_ticket(visit_id, department_id, actor=None):
     )
 
     return ticket
+
 
 
 # ============================================================
@@ -364,9 +413,6 @@ def complete_service(ticket_id, actor=None):
     return ticket
 
 
-# ============================================================
-# 6. CHANGE CLINICAL PRIORITY
-# ============================================================
 
 @transaction.atomic
 def change_ticket_priority(
@@ -410,6 +456,12 @@ def change_ticket_priority(
     if new_priority not in valid_priorities:
         raise ValueError("Invalid priority value.")
 
+    if ticket.department.code != 'TRIAGE':
+        raise ValueError(
+            "Clinical triage priority can only be changed "
+            "on a Triage department ticket."
+        )
+
     if ticket.status != QueueTicket.Status.WAITING:
         raise ValueError(
             "Priority can only be changed while a ticket is waiting."
@@ -447,6 +499,7 @@ def change_ticket_priority(
     )
 
     return ticket
+
 
 
 # ============================================================

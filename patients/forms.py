@@ -1,9 +1,6 @@
-
 from django import forms
 
 from .models import Patient, Visit
-from queues.models import Department
-
 
 class PatientRegistrationForm(forms.ModelForm):
 
@@ -46,13 +43,8 @@ class PatientRegistrationForm(forms.ModelForm):
         }
 
 
-class VisitRegistrationForm(forms.ModelForm):
 
-    department = forms.ModelChoiceField(
-        queryset=Department.objects.none(),
-        empty_label='Select Department',
-        label='Department',
-    )
+class VisitRegistrationForm(forms.ModelForm):
 
     class Meta:
         model = Visit
@@ -73,22 +65,3 @@ class VisitRegistrationForm(forms.ModelForm):
         labels = {
             'reason_for_visit': 'Reason for Visit',
         }
-
-    def __init__(self, *args, user=None, **kwargs):
-        super().__init__(*args, **kwargs)
-
-        active_departments = Department.objects.filter(
-            is_active=True
-        )
-
-        if user and user.is_authenticated:
-            if user.role == 'ADMIN':
-                self.fields['department'].queryset = active_departments
-
-            elif user.role == 'RECEPTIONIST':
-                if user.assigned_department_id:
-                    self.fields['department'].queryset = (
-                        active_departments.filter(
-                            pk=user.assigned_department_id
-                        )
-                    )

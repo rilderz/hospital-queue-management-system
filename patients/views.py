@@ -10,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from queues.services import create_queue_ticket
 from .forms import PatientRegistrationForm, VisitRegistrationForm
 from .models import Patient
+from queues.models import Department
 
 
 def require_patient_access(user):
@@ -121,7 +122,7 @@ def patient_detail(request, pk):
 
 @login_required
 def register_visit(request, patient_pk):
-    """Register an outpatient visit and create its queue ticket."""
+    """Register an outpatient visit and create its initial Triage ticket."""
 
     if request.user.role not in ['ADMIN', 'RECEPTIONIST']:
         raise PermissionDenied(
@@ -135,20 +136,28 @@ def register_visit(request, patient_pk):
     )
 
     if request.method == 'POST':
-        form = VisitRegistrationForm(
-            request.POST,
-            user=request.user,
-        )
+        form = VisitRegistrationForm(request.POST)
 
         if form.is_valid():
             try:
                 with transaction.atomic():
+                    department = (
+                        Department.objects
+                        .select_for_update()
+                        .filter(code='TRIAGE', is_active=True)
+                        .first()
+                    )
+
+                    if department is None:
+                        raise ValueError(
+                            "The Triage department is missing or inactive. "
+                            "Please contact the system administrator."
+                        )
+
                     visit = form.save(commit=False)
                     visit.patient = patient
                     visit.registered_by = request.user
                     visit.save()
-
-                    department = form.cleaned_data['department']
 
                     ticket = create_queue_ticket(
                         visit_id=visit.pk,
@@ -159,7 +168,7 @@ def register_visit(request, patient_pk):
                 messages.success(
                     request,
                     f"Visit {visit.visit_number} registered successfully. "
-                    f"Queue ticket: {ticket.ticket_number}."
+                    f"Initial Triage ticket: {ticket.ticket_number}."
                 )
 
                 return redirect(
@@ -171,7 +180,7 @@ def register_visit(request, patient_pk):
                 messages.error(request, str(error))
 
     else:
-        form = VisitRegistrationForm(user=request.user)
+        form = VisitRegistrationForm()
 
     return render(
         request,

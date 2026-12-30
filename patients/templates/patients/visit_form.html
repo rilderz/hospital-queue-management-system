@@ -47,16 +47,13 @@
             font-weight: bold;
         }
 
-        select, textarea {
+        textarea {
             width: 100%;
             padding: 12px;
             border: 1px solid #ccd3dd;
             border-radius: 6px;
             font-size: 15px;
             font-family: inherit;
-        }
-
-        textarea {
             min-height: 120px;
             resize: vertical;
         }
@@ -110,20 +107,15 @@
 
             {{ form.non_field_errors }}
 
-            <label for="{{ form.department.id_for_label }}">
-                Select Department
-            </label>
-            {{ form.department }}
-            {{ form.department.errors }}
-
             <label for="{{ form.reason_for_visit.id_for_label }}">
                 Reason for Visit
             </label>
+
             {{ form.reason_for_visit }}
             {{ form.reason_for_visit.errors }}
 
             <button type="submit">
-                Register Visit and Generate Queue Ticket
+                Register Visit and Generate Triage Ticket
             </button>
         </form>
 
