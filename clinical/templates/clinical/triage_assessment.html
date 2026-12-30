@@ -1,0 +1,231 @@
+
+{% extends "base.html" %}
+
+{% block title %}Triage Assessment | Hospital Management System{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Triage Assessment</h2>
+            <p class="text-muted mb-0">
+                Record the patient's clinical assessment and assign priority.
+            </p>
+        </div>
+
+        <a href="{% url 'clinical:triage_dashboard' %}"
+           class="btn btn-outline-secondary">
+            Back to Triage Queue
+        </a>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Patient Information</h5>
+        </div>
+
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <strong>Patient Name</strong>
+                    <p class="mb-0">
+                        {{ patient.first_name }}
+                        {{ patient.middle_name }}
+                        {{ patient.last_name }}
+                    </p>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <strong>Patient Number</strong>
+                    <p class="mb-0">{{ patient.patient_number }}</p>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <strong>Visit Number</strong>
+                    <p class="mb-0">{{ ticket.visit.visit_number }}</p>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <strong>Ticket Number</strong>
+                    <p class="mb-0">{{ ticket.ticket_number }}</p>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <strong>Current Priority</strong>
+                    <p class="mb-0">{{ ticket.get_priority_display }}</p>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <strong>Visit Reason</strong>
+                    <p class="mb-0">{{ ticket.visit.reason_for_visit }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <form method="post">
+        {% csrf_token %}
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Chief Complaint and Symptoms</h5>
+            </div>
+
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label" for="{{ form.chief_complaint.id_for_label }}">
+                        Chief Complaint
+                    </label>
+                    {{ form.chief_complaint }}
+                    {% for error in form.chief_complaint.errors %}
+                        <div class="text-danger small">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" for="{{ form.symptoms.id_for_label }}">
+                        Symptoms
+                    </label>
+                    {{ form.symptoms }}
+                    {% for error in form.symptoms.errors %}
+                        <div class="text-danger small">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Vital Signs</h5>
+            </div>
+
+            <div class="card-body">
+                <div class="row">
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Temperature (°C)</label>
+                        {{ form.temperature_c }}
+                        {% for error in form.temperature_c.errors %}
+                            <div class="text-danger small">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Systolic BP (mmHg)</label>
+                        {{ form.systolic_bp }}
+                        {% for error in form.systolic_bp.errors %}
+                            <div class="text-danger small">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Diastolic BP (mmHg)</label>
+                        {{ form.diastolic_bp }}
+                        {% for error in form.diastolic_bp.errors %}
+                            <div class="text-danger small">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Pulse (bpm)</label>
+                        {{ form.pulse_bpm }}
+                        {% for error in form.pulse_bpm.errors %}
+                            <div class="text-danger small">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Respiratory Rate</label>
+                        {{ form.respiratory_rate }}
+                        {% for error in form.respiratory_rate.errors %}
+                            <div class="text-danger small">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Oxygen Saturation (%)</label>
+                        {{ form.oxygen_saturation }}
+                        {% for error in form.oxygen_saturation.errors %}
+                            <div class="text-danger small">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Weight (kg)</label>
+                        {{ form.weight_kg }}
+                        {% for error in form.weight_kg.errors %}
+                            <div class="text-danger small">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Clinical Priority</h5>
+            </div>
+
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Assigned Priority</label>
+                    {{ form.priority }}
+                    {% for error in form.priority.errors %}
+                        <div class="text-danger small">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">
+                        Clinical Justification
+                    </label>
+                    {{ form.priority_justification }}
+                    {% for error in form.priority_justification.errors %}
+                        <div class="text-danger small">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="alert alert-warning mb-0">
+                    Priority must be assigned by authorized clinical staff
+                    based on the patient's assessment. This form does not
+                    replace emergency escalation or clinical judgment.
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Clinical Notes</h5>
+            </div>
+
+            <div class="card-body">
+                {{ form.clinical_notes }}
+                {% for error in form.clinical_notes.errors %}
+                    <div class="text-danger small">{{ error }}</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger">
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        <div class="d-flex justify-content-end gap-2">
+            <a href="{% url 'clinical:triage_dashboard' %}"
+               class="btn btn-outline-secondary">
+                Cancel
+            </a>
+
+            <button type="submit" class="btn btn-primary">
+                Complete Assessment and Route to OPD
+            </button>
+        </div>
+
+    </form>
+
+</div>
+{% endblock %}

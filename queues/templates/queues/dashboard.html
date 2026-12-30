@@ -393,7 +393,6 @@
 
         </div>
 
-
         {% if can_undo_priority %}
             <section class="section">
                 <h3>Priority Change Administration</h3>
@@ -423,7 +422,6 @@
                 </form>
             </section>
         {% endif %}
-
 
         <section class="section">
             <h3>Waiting Queue — {{ selected_department.name }}</h3>
@@ -473,24 +471,15 @@
                                     id="priority-{{ ticket.id }}"
                                     required
                                 >
-                                    <option
-                                        value="0"
-                                        {% if ticket.priority == 0 %}selected{% endif %}
-                                    >
+                                    <option value="0" {% if ticket.priority == 0 %}selected{% endif %}>
                                         Routine
                                     </option>
 
-                                    <option
-                                        value="1"
-                                        {% if ticket.priority == 1 %}selected{% endif %}
-                                    >
+                                    <option value="1" {% if ticket.priority == 1 %}selected{% endif %}>
                                         Priority
                                     </option>
 
-                                    <option
-                                        value="2"
-                                        {% if ticket.priority == 2 %}selected{% endif %}
-                                    >
+                                    <option value="2" {% if ticket.priority == 2 %}selected{% endif %}>
                                         Urgent
                                     </option>
                                 </select>
@@ -526,7 +515,7 @@
                 <p class="empty">No patients are currently waiting.</p>
             {% endfor %}
 
-            {% if waiting_tickets %}
+            {% if waiting_tickets and request.user.role == 'RECEPTIONIST' or waiting_tickets and request.user.role == 'QUEUE_MANAGER' %}
                 <form method="POST" action="{% url 'queues:call_next' %}">
                     {% csrf_token %}
 
