@@ -36,7 +36,6 @@ def require_department_access(actor, department, action):
     Restrict operational staff to their assigned department.
 
     System administrators have global administrative access.
-    Clinical permissions are still controlled separately by role.
     """
 
     if actor.role == 'ADMIN':
@@ -74,7 +73,7 @@ def get_locked_ticket_and_department(ticket_id):
     """
     Lock the department first, then the ticket.
 
-    This provides a consistent locking order for queue operations.
+    All queue operations use this consistent lock ordering.
     """
 
     ticket_reference = (
@@ -100,8 +99,12 @@ def get_locked_ticket_and_department(ticket_id):
     ticket = (
         QueueTicket.objects
         .select_for_update()
-        .get(pk=ticket_id)
+        .filter(pk=ticket_id)
+        .first()
     )
+
+    if ticket is None:
+        raise ValueError("The requested queue ticket does not exist.")
 
     return ticket, department
 
@@ -452,6 +455,17 @@ def change_ticket_priority(
 
 @transaction.atomic
 def undo_latest_priority_change(department_id, actor=None):
+    """
+    Undo the latest priority change in a department.
+
+    Lock order:
+        1. Department
+        2. Queue ticket
+        3. Undo action
+
+    Strict LIFO is enforced. An ineligible latest action blocks
+    undoing earlier actions. Original audit events are preserved.
+    """
 
     require_role(
         actor,
@@ -459,6 +473,7 @@ def undo_latest_priority_change(department_id, actor=None):
         'undo a queue operation',
     )
 
+    # 1. Lock the department first.
     department = (
         Department.objects
         .select_for_update()
@@ -473,37 +488,78 @@ def undo_latest_priority_change(department_id, actor=None):
         actor, department, 'undo queue operations'
     )
 
-    action = (
+    # 2. Find the latest un-undone action.
+    # The department lock serializes normal queue service operations.
+    latest_action_reference = (
         QueueUndoAction.objects
-        .select_for_update()
         .filter(
             department=department,
             undone_at__isnull=True,
         )
         .order_by('-created_at', '-id')
+        .values('pk', 'original_event__ticket_id')
+        .first()
+    )
+
+    if latest_action_reference is None:
+        raise ValueError(
+            "There are no priority changes available to undo."
+        )
+
+    # 3. Lock the affected ticket after locking the department.
+    ticket = (
+        QueueTicket.objects
+        .select_for_update()
+        .filter(
+            pk=latest_action_reference['original_event__ticket_id']
+        )
+        .first()
+    )
+
+    if ticket is None:
+        raise ValueError(
+            "The ticket associated with the latest undo action "
+            "no longer exists."
+        )
+
+    # 4. Lock the undo action after the ticket.
+    action = (
+        QueueUndoAction.objects
+        .select_for_update()
+        .select_related('original_event')
+        .filter(
+            pk=latest_action_reference['pk'],
+            department=department,
+            undone_at__isnull=True,
+        )
         .first()
     )
 
     if action is None:
         raise ValueError(
-            "There are no actions available to undo."
+            "The latest undo action has already been processed. "
+            "Refresh the queue and try again."
         )
 
     original_event = action.original_event
 
     if original_event.event_type != QueueEvent.EventType.PRIORITY_CHANGED:
-        raise ValueError("This action type cannot be undone.")
+        raise ValueError(
+            "The latest action is not a reversible priority change."
+        )
 
-    ticket = (
-        QueueTicket.objects
-        .select_for_update()
-        .get(pk=original_event.ticket_id)
-    )
+    # Confirm the action still belongs to the locked ticket.
+    if original_event.ticket_id != ticket.pk:
+        raise ValueError(
+            "The undo action and ticket do not match."
+        )
 
+    # Strict LIFO: do not skip an ineligible latest action.
     if ticket.status != QueueTicket.Status.WAITING:
         raise ValueError(
-            "Cannot undo this action because the patient "
-            "is no longer waiting."
+            "The latest priority change cannot be undone because "
+            "its patient is no longer waiting. Earlier priority "
+            "changes cannot be undone until this action is resolved."
         )
 
     previous_priority = ticket.priority
@@ -514,6 +570,15 @@ def undo_latest_priority_change(department_id, actor=None):
             "Original priority information is missing."
         )
 
+    # Prevent overwriting a priority that no longer matches
+    # the state recorded by the original priority-change event.
+    if ticket.priority != original_event.new_priority:
+        raise ValueError(
+            "The patient's current priority does not match the "
+            "latest recorded priority change. Manual review is required."
+        )
+
+    # 5. Restore the previous priority.
     ticket.priority = restored_priority
     ticket.priority_set_by = original_event.performed_by
 
@@ -521,6 +586,7 @@ def undo_latest_priority_change(department_id, actor=None):
         update_fields=['priority', 'priority_set_by']
     )
 
+    # 6. Append a compensating audit event.
     QueueEvent.objects.create(
         ticket=ticket,
         event_type=QueueEvent.EventType.UNDO,
@@ -534,6 +600,7 @@ def undo_latest_priority_change(department_id, actor=None):
         ),
     )
 
+    # 7. Mark the original undo action as processed.
     action.undone_at = timezone.now()
     action.undone_by = actor
 

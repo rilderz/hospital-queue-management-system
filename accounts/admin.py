@@ -14,6 +14,7 @@ class CustomUserAdmin(UserAdmin):
         'last_name',
         'role',
         'department',
+        'assigned_department',
         'is_staff',
         'is_active',
     )
@@ -21,6 +22,7 @@ class CustomUserAdmin(UserAdmin):
     list_filter = (
         'role',
         'department',
+        'assigned_department',
         'is_staff',
         'is_active',
     )
@@ -34,12 +36,22 @@ class CustomUserAdmin(UserAdmin):
 
     fieldsets = UserAdmin.fieldsets + (
         ('Hospital Information', {
-            'fields': ('role', 'phone_number', 'department'),
+            'fields': (
+                'role',
+                'phone_number',
+                'department',
+                'assigned_department',
+            ),
         }),
     )
 
     add_fieldsets = UserAdmin.add_fieldsets + (
         ('Hospital Information', {
-            'fields': ('role', 'phone_number', 'department'),
+            'fields': (
+                'role',
+                'phone_number',
+                'department',
+                'assigned_department',
+            ),
         }),
     )

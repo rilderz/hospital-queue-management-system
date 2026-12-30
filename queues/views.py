@@ -1,7 +1,8 @@
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import get_object_or_404, redirect, render
+from django.core.exceptions import PermissionDenied
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from .models import Department, QueueTicket
@@ -25,12 +26,51 @@ def queue_redirect(department_id):
 
 @login_required
 def queue_dashboard(request):
+    queue_roles = {
+        'ADMIN',
+        'RECEPTIONIST',
+        'QUEUE_MANAGER',
+        'NURSE',
+        'DOCTOR',
+        'LABORATORY',
+        'PHARMACIST',
+    }
+
+    if request.user.role not in queue_roles:
+        raise PermissionDenied(
+            'You are not authorized to view department queues.'
+        )
+
     departments = Department.objects.filter(is_active=True)
-    department_id = request.GET.get('department')
+    if request.user.role != 'ADMIN':
+        if request.user.assigned_department_id is None:
+            raise PermissionDenied(
+                'Your account has no assigned department.'
+            )
+        departments = departments.filter(
+            pk=request.user.assigned_department_id
+        )
+
+    department_id = request.GET.get('department', '').strip()
+    department = None
 
     if department_id:
-        department = get_object_or_404(departments, pk=department_id)
-    else:
+        # Department IDs are integer primary keys. Never pass an arbitrary
+        # query string (for example, a department code like "OPD") to the
+        # ORM, where it can raise a ValueError during integer conversion.
+        if department_id.isdecimal():
+            department = departments.filter(pk=int(department_id)).first()
+
+        if department is None:
+            messages.warning(
+                request,
+                'That department selection is invalid or unavailable. '
+                'Showing a department you can access.',
+            )
+
+    if department is None:
+        # The queryset is already restricted to the assigned department for
+        # non-admins, so fallback cannot reveal another department.
         department = departments.first()
 
     waiting_tickets = QueueTicket.objects.none()

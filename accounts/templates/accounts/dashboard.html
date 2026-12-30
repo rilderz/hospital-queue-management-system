@@ -57,6 +57,7 @@
 
         .sidebar {
             width: 240px;
+            flex-shrink: 0;
             background: #ffffff;
             padding: 25px 18px;
             border-right: 1px solid #e1e8ef;
@@ -166,6 +167,10 @@
             text-decoration: none;
         }
 
+        .card a:hover {
+            text-decoration: underline;
+        }
+
         .coming-soon {
             display: inline-block;
             color: #8a6d3b;
@@ -233,6 +238,12 @@
             </a>
         {% endif %}
 
+        {% if user.role == 'ADMIN' or user.role == 'QUEUE_MANAGER' or user.role == 'RECEPTIONIST' or user.role == 'NURSE' or user.role == 'DOCTOR' or user.role == 'LABORATORY' or user.role == 'PHARMACIST' %}
+            <a href="{% url 'queues:dashboard' %}">
+                Queue Management
+            </a>
+        {% endif %}
+
         {% if user.role == 'ADMIN' %}
             <a href="/admin/">
                 Administration
@@ -269,8 +280,10 @@
             {% if user.role == 'ADMIN' or user.role == 'QUEUE_MANAGER' or user.role == 'RECEPTIONIST' or user.role == 'NURSE' or user.role == 'DOCTOR' or user.role == 'LABORATORY' or user.role == 'PHARMACIST' %}
                 <div class="card">
                     <h3>Queue Management</h3>
-                    <p>Manage patient flow, waiting tickets and department queues.</p>
-                    <span class="coming-soon">Under Development</span>
+                    <p>Manage patient flow, waiting tickets, department queues and service progression.</p>
+                    <a href="{% url 'queues:dashboard' %}">
+                        Open Queue Management →
+                    </a>
                 </div>
             {% endif %}
 
