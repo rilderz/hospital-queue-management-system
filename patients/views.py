@@ -7,13 +7,16 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 
+from queues.models import Department
 from queues.services import create_queue_ticket
+
 from .forms import PatientRegistrationForm, VisitRegistrationForm
 from .models import Patient
-from queues.models import Department
 
 
 def require_patient_access(user):
+    """Ensure the user is active and authorized to access patient records."""
+
     allowed_roles = [
         'ADMIN',
         'RECEPTIONIST',
@@ -22,9 +25,27 @@ def require_patient_access(user):
         'QUEUE_MANAGER',
     ]
 
+    if not user.is_authenticated:
+        raise PermissionDenied(
+            "You must be logged in to access patient records."
+        )
+
     if not user.is_active or user.role not in allowed_roles:
         raise PermissionDenied(
             "You are not authorized to access patient records."
+        )
+
+
+def require_registration_access(user):
+    """Only active administrators and receptionists can register patients."""
+
+    if (
+        not user.is_authenticated
+        or not user.is_active
+        or user.role not in ['ADMIN', 'RECEPTIONIST']
+    ):
+        raise PermissionDenied(
+            "You are not authorized to register patients or visits."
         )
 
 
@@ -32,10 +53,7 @@ def require_patient_access(user):
 def register_patient(request):
     """Register a new outpatient patient."""
 
-    if request.user.role not in ['ADMIN', 'RECEPTIONIST']:
-        raise PermissionDenied(
-            "You are not authorized to register patients."
-        )
+    require_registration_access(request.user)
 
     if request.method == 'POST':
         form = PatientRegistrationForm(request.POST)
@@ -49,7 +67,10 @@ def register_patient(request):
                 "was registered successfully."
             )
 
-            return redirect('patient_detail', pk=patient.pk)
+            return redirect(
+                'patient_detail',
+                pk=patient.pk,
+            )
 
     else:
         form = PatientRegistrationForm()
@@ -57,7 +78,9 @@ def register_patient(request):
     return render(
         request,
         'patients/patient_form.html',
-        {'form': form},
+        {
+            'form': form,
+        },
     )
 
 
@@ -84,8 +107,9 @@ def patient_list(request):
 
     paginator = Paginator(patients, 15)
 
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
+    page_obj = paginator.get_page(
+        request.GET.get('page')
+    )
 
     return render(
         request,
@@ -122,12 +146,14 @@ def patient_detail(request, pk):
 
 @login_required
 def register_visit(request, patient_pk):
-    """Register an outpatient visit and create its initial Triage ticket."""
+    """
+    Register an outpatient visit.
 
-    if request.user.role not in ['ADMIN', 'RECEPTIONIST']:
-        raise PermissionDenied(
-            "You are not authorized to register outpatient visits."
-        )
+    Every normal outpatient visit must enter the Triage queue first.
+    OPD queue registration happens only after clinical triage is completed.
+    """
+
+    require_registration_access(request.user)
 
     patient = get_object_or_404(
         Patient,
@@ -141,34 +167,55 @@ def register_visit(request, patient_pk):
         if form.is_valid():
             try:
                 with transaction.atomic():
-                    department = (
+
+                    # Lock and retrieve the active Triage department.
+                    triage_department = (
                         Department.objects
                         .select_for_update()
-                        .filter(code='TRIAGE', is_active=True)
+                        .filter(
+                            code='TRIAGE',
+                            is_active=True,
+                        )
                         .first()
                     )
 
-                    if department is None:
+                    if triage_department is None:
                         raise ValueError(
                             "The Triage department is missing or inactive. "
                             "Please contact the system administrator."
                         )
 
+                    # Create the outpatient visit.
                     visit = form.save(commit=False)
                     visit.patient = patient
                     visit.registered_by = request.user
                     visit.save()
 
+                    # Every new outpatient visit starts in Triage.
                     ticket = create_queue_ticket(
                         visit_id=visit.pk,
-                        department_id=department.pk,
+                        department_id=triage_department.pk,
                         actor=request.user,
                     )
 
+                    # Never commit a visit with an incorrectly routed ticket.
+                    ticket.refresh_from_db(
+                        fields=['department_id']
+                    )
+
+                    if ticket.department_id != triage_department.pk:
+                        raise ValueError(
+                            "The initial queue ticket was not assigned "
+                            "to Triage. The visit registration has been "
+                            "cancelled. Please contact the administrator."
+                        )
+
                 messages.success(
                     request,
-                    f"Visit {visit.visit_number} registered successfully. "
-                    f"Initial Triage ticket: {ticket.ticket_number}."
+                    (
+                        f"Visit {visit.visit_number} registered successfully. "
+                        f"Initial Triage ticket: {ticket.ticket_number}."
+                    ),
                 )
 
                 return redirect(
@@ -177,7 +224,10 @@ def register_visit(request, patient_pk):
                 )
 
             except (PermissionError, ValueError) as error:
-                messages.error(request, str(error))
+                messages.error(
+                    request,
+                    str(error),
+                )
 
     else:
         form = VisitRegistrationForm()

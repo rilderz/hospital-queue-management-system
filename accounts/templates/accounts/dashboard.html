@@ -210,7 +210,7 @@
     <div class="header-right">
         <span>{{ user.username }}</span>
 
-        <form method="POST" action="{% url 'staff_logout' %}">
+        <form method="POST" action="/accounts/logout/">
             {% csrf_token %}
             <button class="logout-button" type="submit">
                 Logout
@@ -224,7 +224,7 @@
     <aside class="sidebar">
         <h3>Navigation</h3>
 
-        <a href="{% url 'staff_dashboard' %}" class="active">
+        <a href="/accounts/dashboard/" class="active">
             Dashboard
         </a>
 
@@ -241,6 +241,12 @@
         {% if user.role == 'ADMIN' or user.role == 'QUEUE_MANAGER' or user.role == 'RECEPTIONIST' or user.role == 'NURSE' or user.role == 'DOCTOR' or user.role == 'LABORATORY' or user.role == 'PHARMACIST' %}
             <a href="{% url 'queues:dashboard' %}">
                 Queue Management
+            </a>
+        {% endif %}
+
+        {% if user.role == 'ADMIN' or user.role == 'NURSE' or user.role == 'DOCTOR' %}
+            <a href="/clinical/triage/">
+                Triage Services
             </a>
         {% endif %}
 
@@ -290,8 +296,10 @@
             {% if user.role == 'ADMIN' or user.role == 'NURSE' or user.role == 'DOCTOR' %}
                 <div class="card">
                     <h3>Clinical Services</h3>
-                    <p>Patient assessment, clinical priority and consultation workflows.</p>
-                    <span class="coming-soon">Under Development</span>
+                    <p>Access Triage, patient assessments and clinical priority workflows.</p>
+                    <a href="/clinical/triage/">
+                        Open Clinical Services →
+                    </a>
                 </div>
             {% endif %}
 

@@ -6,7 +6,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from queues.models import Department, QueueTicket, QueueEvent, QueueUndoAction
+from queues.models import Department, QueueTicket
 from queues.services import (
     change_ticket_priority,
     complete_service,
@@ -14,7 +14,6 @@ from queues.services import (
 
 from .forms import TriageAssessmentForm
 from .models import TriageAssessment
-
 
 def require_triage_access(user):
     """Allow only active nurses and doctors assigned to Triage."""
@@ -35,10 +34,9 @@ def require_triage_access(user):
             "You must be assigned to the Triage department."
         )
 
-
 @login_required
 def triage_dashboard(request):
-    """Display active Triage queue tickets."""
+    """Display active Triage tickets and accurate queue statistics."""
 
     require_triage_access(request.user)
 
@@ -48,19 +46,36 @@ def triage_dashboard(request):
         is_active=True,
     )
 
+    active_tickets = QueueTicket.objects.filter(
+        department=department,
+        status__in=[
+            QueueTicket.Status.WAITING,
+            QueueTicket.Status.CALLED,
+            QueueTicket.Status.IN_SERVICE,
+        ],
+    )
+
     tickets = (
-        QueueTicket.objects
-        .filter(
-            department=department,
-            status__in=[
-                QueueTicket.Status.WAITING,
-                QueueTicket.Status.CALLED,
-                QueueTicket.Status.IN_SERVICE,
-            ],
-        )
+        active_tickets
         .select_related('visit__patient')
         .order_by('-priority', 'created_at', 'id')
     )
+
+    total_active = active_tickets.count()
+
+    waiting_count = active_tickets.filter(
+        status=QueueTicket.Status.WAITING
+    ).count()
+
+    called_count = active_tickets.filter(
+        status=QueueTicket.Status.CALLED
+    ).count()
+
+    in_service_count = active_tickets.filter(
+        status=QueueTicket.Status.IN_SERVICE
+    ).count()
+
+    waiting_called_count = waiting_count + called_count
 
     return render(
         request,
@@ -68,9 +83,13 @@ def triage_dashboard(request):
         {
             'department': department,
             'tickets': tickets,
+            'total_active': total_active,
+            'waiting_count': waiting_count,
+            'called_count': called_count,
+            'waiting_called_count': waiting_called_count,
+            'in_service_count': in_service_count,
         },
     )
-
 
 @login_required
 def triage_assessment(request, ticket_id):
@@ -128,8 +147,6 @@ def triage_assessment(request, ticket_id):
                 try:
                     with transaction.atomic():
 
-                        # Lock both departments in ascending primary-key
-                        # order before locking the queue ticket.
                         opd_department = Department.objects.filter(
                             code='OPD',
                             is_active=True,
@@ -160,7 +177,6 @@ def triage_assessment(request, ticket_id):
                                 "A required department is unavailable."
                             )
 
-                        # Lock the ticket after department locks.
                         locked_ticket = (
                             QueueTicket.objects
                             .select_for_update()
@@ -177,7 +193,6 @@ def triage_assessment(request, ticket_id):
                                 "The ticket is no longer in service."
                             )
 
-                        # Lock or create the assessment after the ticket.
                         assessment = (
                             TriageAssessment.objects
                             .select_for_update()
@@ -192,9 +207,6 @@ def triage_assessment(request, ticket_id):
 
                         new_priority = form.cleaned_data['priority']
 
-                        # Apply the priority through the existing service.
-                        # Its department and ticket locks are already held
-                        # by this transaction.
                         if locked_ticket.priority != new_priority:
                             change_ticket_priority(
                                 ticket_id=locked_ticket.pk,
@@ -203,14 +215,11 @@ def triage_assessment(request, ticket_id):
                                 justification=justification.strip(),
                             )
                         else:
-                            # Record who clinically confirmed the priority,
-                            # even when it remains unchanged.
                             locked_ticket.priority_set_by = request.user
                             locked_ticket.save(
                                 update_fields=['priority_set_by']
                             )
 
-                        # Save the clinical assessment.
                         assessment = form.save(commit=False)
                         assessment.visit_id = locked_ticket.visit_id
                         assessment.assessed_by = request.user
@@ -218,7 +227,6 @@ def triage_assessment(request, ticket_id):
                         assessment.completed_at = timezone.now()
                         assessment.save()
 
-                        # Complete Triage and create the OPD ticket.
                         complete_service(
                             ticket_id=locked_ticket.pk,
                             actor=request.user,
