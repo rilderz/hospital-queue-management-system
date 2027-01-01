@@ -15,6 +15,12 @@ urlpatterns = [
     ),
 
     path(
+        'cancel/<uuid:ticket_id>/',
+        views.cancel_patient_ticket,
+        name='cancel_ticket',
+    ),
+
+    path(
         'complete-service/<uuid:ticket_id>/',
         views.complete_patient_service,
         name='complete_service',

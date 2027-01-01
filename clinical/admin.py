@@ -15,8 +15,8 @@ class TriageAssessmentAdmin(admin.ModelAdmin):
     )
     search_fields = (
         'visit__visit_number',
-        'visit__visit_first_name',
-        'visit__visit_last_name',
+        'visit__patient__first_name',
+        'visit__patient__last_name',
         'chief_complaint',
     )
     readonly_fields = (
@@ -36,8 +36,8 @@ class ConsultationAdmin(admin.ModelAdmin):
 
     search_fields = (
         'visit__visit_number',
-        'visit__visit_first_name',
-        'visit__visit_last_name',
+        'visit__patient__first_name',
+        'visit__patient__last_name',
         'diagnosis',
     )
     readonly_fields = (

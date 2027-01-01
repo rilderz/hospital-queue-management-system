@@ -1,0 +1,43 @@
+{% extends "clinical/base.html" %}
+
+{% block title %}Prescribe Medicine | Hospital Management System{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+        <h2 class="mb-1">Prescribe Medicine</h2>
+        <p class="text-muted mb-0">{{ patient.first_name }} {{ patient.last_name }}, visit {{ visit.visit_number }}</p>
+    </div>
+    <a href="{{ care_url }}" class="btn btn-outline-secondary">Back to Patient Care</a>
+</div>
+
+{% include "pharmacy/_visit_prescriptions.html" %}
+
+<form method="post">
+    {% csrf_token %}
+    {{ formset.management_form }}
+    {% for error in formset.non_form_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+    <div class="table-responsive">
+        <table class="table">
+            <thead><tr><th>Medicine</th><th>Dosage</th><th>Instructions</th><th style="width: 110px;">Quantity</th></tr></thead>
+            <tbody>
+                {% for form in formset %}
+                    <tr>
+                        {% for field in form %}
+                            <td>
+                                <label class="visually-hidden" for="{{ field.id_for_label }}">{{ field.label }} {{ forloop.parentloop.counter }}</label>
+                                {{ field }}
+                                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                            </td>
+                        {% endfor %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="text-muted small">Leave unused rows empty. Quantity is the total number of units to dispense.</p>
+    <button type="submit" class="btn btn-primary">Send to Pharmacy</button>
+</form>
+
+{% endblock %}

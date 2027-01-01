@@ -1,0 +1,13 @@
+{% if request.user.role == 'CASHIER' or request.user.role == 'ADMIN' %}
+    <div class="d-flex flex-wrap gap-2 mb-4 d-print-none">
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'billing:dashboard' %}">Billing Home</a>
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'billing:patient_search' %}">Find Patient</a>
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'billing:bill_list' %}">Bills</a>
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'billing:payment_list' %}">Payments and Receipts</a>
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'billing:service_list' %}">Service Prices</a>
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'pharmacy:price_list' %}">Medicine Prices</a>
+        {% if request.user.role == 'ADMIN' %}
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'billing:summary' %}">Financial Summary</a>
+        {% endif %}
+    </div>
+{% endif %}

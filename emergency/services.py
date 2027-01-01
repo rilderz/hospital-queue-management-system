@@ -11,6 +11,9 @@ from .models import EmergencyCase, EmergencyCaseEvent
 REGISTRATION_ROLES = ['ADMIN', 'RECEPTIONIST', 'NURSE', 'DOCTOR']
 CLINICAL_ROLES = ['NURSE', 'DOCTOR']
 
+# Administrators may look but not act.
+VIEW_ROLES = CLINICAL_ROLES + ['ADMIN']
+
 # Closing is a separate operation because it also closes the visit.
 STATUS_TRANSITIONS = {
     EmergencyCase.Status.WAITING: [

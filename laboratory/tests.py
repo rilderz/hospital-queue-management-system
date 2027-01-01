@@ -213,3 +213,63 @@ class LaboratoryTests(TestCase):
             self.assertContains(
                 self.client.get(reverse('staff_dashboard')), link)
             self.assertEqual(self.client.get(link).status_code, 200)
+
+    def test_requesting_doctor_can_cancel_a_pending_request(self):
+        lab = self.make_request()
+        url = reverse('laboratory:cancel', args=[lab.pk])
+        detail = reverse('laboratory:detail', args=[lab.pk])
+        self.client.force_login(self.other_doctor)
+        self.assertNotContains(self.client.get(detail), url)
+        self.client.post(url)
+        lab.refresh_from_db()
+        self.assertEqual(lab.status, 'PENDING')
+        self.client.force_login(self.doctor)
+        page = self.client.get(detail)
+        self.assertContains(page, url)
+        self.assertContains(page, 'CANCEL this laboratory request?')
+        for data, message in [
+            ({'reason': 'Wrong test'}, 'Confirm the cancellation'),
+            ({'confirmed': 'yes', 'reason': ' '}, 'A reason is required'),
+        ]:
+            self.assertContains(
+                self.client.post(url, data, follow=True), message)
+            lab.refresh_from_db()
+            self.assertEqual(lab.status, 'PENDING')
+        data = {'confirmed': 'yes', 'reason': 'Wrong test'}
+        page = self.client.post(url, data, follow=True)
+        self.assertContains(
+            page, f'Laboratory request {lab.request_number} has been '
+            f'cancelled.')
+        self.assertContains(page, 'Reason: Wrong test')
+        lab.refresh_from_db()
+        self.assertEqual(
+            (lab.status, lab.cancellation_reason, lab.cancelled_by),
+            ('CANCELLED', 'Wrong test', self.doctor))
+        self.assertIsNotNone(lab.cancelled_at)
+        # A second attempt is refused and the first record is kept.
+        self.assertContains(
+            self.client.post(url, {**data, 'reason': 'Again'}, follow=True),
+            'This laboratory request has already been cancelled.')
+        cancelled_at = lab.cancelled_at
+        lab.refresh_from_db()
+        self.assertEqual(
+            (lab.cancellation_reason, lab.cancelled_at),
+            ('Wrong test', cancelled_at))
+        self.assertContains(
+            self.client.get(reverse(
+                'patient_history', args=[self.patient.pk])),
+            'Reason: Wrong test')
+        with self.assertRaises(ValueError):
+            services.start_test(lab.pk, self.lab)
+        started = self.make_request()
+        services.start_test(started.pk, self.lab)
+        with self.assertRaises(ValueError):
+            services.cancel_request(started.pk, 'Late', self.doctor)
+        services.record_result(started.pk, 'Normal', self.lab)
+        with self.assertRaisesMessage(
+                ValueError, 'cannot be cancelled because it is completed'):
+            services.cancel_request(started.pk, 'Late', self.doctor)
+        for user in (self.nurse, self.lab, self.admin, self.receptionist):
+            with self.assertRaises(PermissionError):
+                services.cancel_request(
+                    self.make_request().pk, 'Left', user)

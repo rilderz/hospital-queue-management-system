@@ -6,6 +6,8 @@ from django.shortcuts import render
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 
+from .dashboards import get_dashboard
+
 
 def staff_login(request):
     if request.user.is_authenticated:
@@ -45,11 +47,15 @@ def staff_dashboard(request):
         'AUDITOR': 'Audit and Reports',
     }
 
+    stats, tables = get_dashboard(user)
+
     return render(
         request,
         'accounts/dashboard.html',
         {
             'user': user,
+            'stats': stats,
+            'tables': tables,
             'role_title': role_destinations.get(
                 user.role,
                 'Staff Dashboard'

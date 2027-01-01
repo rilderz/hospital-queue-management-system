@@ -508,6 +508,8 @@
                             </form>
                         {% endif %}
 
+                        {% include "queues/_cancel_ticket.html" %}
+
                     </div>
                 </div>
 
@@ -570,6 +572,8 @@
                                 </button>
                             </form>
                         {% endif %}
+
+                        {% include "queues/_cancel_ticket.html" %}
                     </div>
                 </div>
 
@@ -602,6 +606,10 @@
                             <a href="{% url 'clinical:consultation' ticket.id %}">
                                 Open Consultation
                             </a>
+                        {% elif can_assess %}
+                            <a href="{% url 'clinical:triage_assessment' ticket.id %}">
+                                Open Assessment
+                            </a>
                         {% elif can_complete_service %}
                             <form
                                 method="POST"
@@ -619,6 +627,10 @@
                                     Complete Service
                                 </button>
                             </form>
+                        {% endif %}
+
+                        {% if can_cancel_in_service %}
+                            {% include "queues/_cancel_ticket.html" %}
                         {% endif %}
                     </div>
                 </div>

@@ -176,6 +176,11 @@ LANGUAGE_CODE = 'en-us'
 
 TIME_ZONE = 'Africa/Nairobi'
 
+# Printed at the top of payment receipts.
+HOSPITAL_NAME = os.environ.get(
+    'HOSPITAL_NAME', 'Hospital Queue Management System'
+)
+
 USE_I18N = True
 
 USE_TZ = True

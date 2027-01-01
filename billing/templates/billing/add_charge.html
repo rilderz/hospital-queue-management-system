@@ -1,0 +1,59 @@
+{% extends "clinical/base.html" %}
+{% load billing_format %}
+
+{% block title %}Add Charge | Hospital Management System{% endblock %}
+
+{% block content %}
+
+{% include "billing/_nav.html" %}
+
+<h2 class="mb-3">{% if lab_request %}Charge Laboratory Test{% else %}Add Service Charge{% endif %} to {{ bill.bill_number }}</h2>
+
+{% include "billing/_bill_header.html" %}
+
+{% if lab_request %}
+    <p>Test requested: <strong>{{ lab_request.test_name }}</strong> ({{ lab_request.request_number }})</p>
+{% endif %}
+
+{% if review %}
+    <h5>Review the Charge</h5>
+    <table class="table">
+        <tbody>
+            <tr><th>Service</th><td>{{ review.service.code }} - {{ review.service.name }}</td></tr>
+            <tr><th>Unit Price</th><td>{{ review.service.unit_price|kes }}</td></tr>
+            <tr><th>Quantity</th><td>{{ review.quantity }}</td></tr>
+            <tr><th>Amount</th><td><strong>{{ review.amount|kes }}</strong></td></tr>
+        </tbody>
+    </table>
+    <p class="text-muted">A confirmed charge cannot be removed.</p>
+    <form method="post" class="d-flex gap-2">
+        {% csrf_token %}
+        <input type="hidden" name="service" value="{{ review.service.pk }}">
+        <input type="hidden" name="quantity" value="{{ review.quantity|stringformat:'d' }}">
+        <input type="hidden" name="submission_key" value="{{ review.submission_key }}">
+        <input type="hidden" name="expected_price" value="{{ review.service.unit_price|stringformat:'s' }}">
+        <button type="submit" class="btn btn-success">Confirm Charge</button>
+        <a class="btn btn-outline-secondary" href="{{ request.path }}">Change</a>
+    </form>
+{% else %}
+    <form method="post">
+        {% csrf_token %}
+        {% for field in form.hidden_fields %}{% if field.name != 'expected_price' %}{{ field }}{% endif %}{% endfor %}
+        {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+        {% for field in form.visible_fields %}
+            <div class="mb-3">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+        {% endfor %}
+        <p class="text-muted">
+            {% if lab_request %}Only laboratory services are listed.{% else %}Laboratory tests are charged from the bill page, next to each test.{% endif %}
+            If the service is missing, ask an administrator to add it to the price catalogue.
+        </p>
+        <button type="submit" class="btn btn-primary">Review Charge</button>
+        <a class="btn btn-outline-secondary" href="{% url 'billing:bill_detail' bill.pk %}">Back to Bill</a>
+    </form>
+{% endif %}
+
+{% endblock %}

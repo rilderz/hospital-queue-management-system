@@ -1,0 +1,47 @@
+{% extends "clinical/base.html" %}
+{% load billing_format %}
+
+{% block title %}Patient Billing | Hospital Management System{% endblock %}
+
+{% block content %}
+
+{% include "billing/_nav.html" %}
+
+<h2 class="mb-3">{{ patient.first_name }} {{ patient.middle_name }} {{ patient.last_name }}</h2>
+
+<div class="row mb-3">
+    <div class="col-md-4 mb-2"><strong>Patient Number</strong><br>{{ patient.patient_number }}</div>
+    <div class="col-md-4 mb-2"><strong>Date of Birth / Gender</strong><br>{{ patient.date_of_birth|date:"d M Y" }}, {{ patient.get_gender_display }}</div>
+    <div class="col-md-4 mb-2"><strong>Phone</strong><br>{{ patient.phone_number|default:"Not recorded" }}</div>
+</div>
+
+<h5>Visits</h5>
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead><tr><th>Visit</th><th>Date</th><th>Visit Status</th><th>Bill</th><th class="text-end">Total</th><th class="text-end">Balance</th><th>Payment</th><th>Action</th></tr></thead>
+        <tbody>
+            {% for visit in visits %}
+                {% with bill=visit.bill %}
+                    <tr>
+                        <td>{{ visit.visit_number }}</td>
+                        <td>{{ visit.visit_date|date:"d M Y" }}</td>
+                        <td>{{ visit.get_status_display }}</td>
+                        {% if bill %}
+                            <td>{{ bill.bill_number }}</td>
+                            <td class="text-end">{{ bill.total_charges|kes }}</td>
+                            <td class="text-end">{{ bill.balance|kes }}</td>
+                            <td><span class="badge {% if bill.status == 'PAID' %}bg-success{% elif bill.status == 'PARTIALLY_PAID' %}bg-warning text-dark{% else %}bg-danger{% endif %}">{{ bill.get_status_display }}</span></td>
+                        {% else %}
+                            <td colspan="4" class="text-muted">No bill yet</td>
+                        {% endif %}
+                        <td>{% include "billing/_open_bill.html" %}</td>
+                    </tr>
+                {% endwith %}
+            {% empty %}
+                <tr><td colspan="8" class="text-center text-muted py-3">This patient has no visits.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}

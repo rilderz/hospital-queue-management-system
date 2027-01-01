@@ -1,0 +1,4 @@
+{% if can_cancel %}
+    {% url 'queues:cancel_ticket' ticket.id as cancel_url %}
+    {% include "queues/_cancel_form.html" with what="ticket" effect="The visit will also end. " record_id=ticket.id department_id=selected_department.pk %}
+{% endif %}

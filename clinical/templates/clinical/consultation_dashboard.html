@@ -60,6 +60,7 @@
                                     Start Consultation
                                 </button>
                             </form>
+                            <a href="{% url 'queues:dashboard' %}" class="small">Patient absent?</a>
                         {% else %}
                             <span class="text-muted">Waiting to be called</span>
                         {% endif %}

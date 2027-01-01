@@ -1,0 +1,7 @@
+{% if record.status == 'CANCELLED' %}
+    <div class="text-muted">
+        Cancelled{% if record.cancelled_at %} {{ record.cancelled_at|date:"d M Y, H:i" }}{% endif %}
+        by {% firstof record.cancelled_by.get_full_name record.cancelled_by.username "Unknown staff member" %}.
+        Reason: {{ record.cancellation_reason|default:"Not recorded" }}
+    </div>
+{% endif %}

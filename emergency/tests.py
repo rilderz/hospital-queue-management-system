@@ -124,6 +124,24 @@ class EmergencyTests(TestCase):
                     case.pk, 'DISCHARGED', 'Done', self.doctor
                 )
 
+    def test_registration_confirms_before_cancelling_a_ticket(self):
+        ticket = self.queue()
+        self.client.force_login(self.receptionist)
+        url = reverse('emergency:register', args=[self.patient.pk])
+        self.assertContains(
+            self.client.get(url),
+            f'Queue ticket {ticket.ticket_number} will be cancelled.')
+        data = {'presenting_problem': 'Collapsed'}
+        self.assertContains(
+            self.client.post(url, data), 'Confirm the cancellation')
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.status, 'WAITING')
+        self.assertFalse(EmergencyCase.objects.exists())
+        self.client.post(url, {**data, 'confirmed': 'yes'})
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.status, 'CANCELLED')
+        self.assertTrue(EmergencyCase.objects.exists())
+
     def test_other_queued_visits_are_cancelled(self):
         older, newer = self.queue(), self.queue()
         case = self.open_case()
@@ -175,7 +193,7 @@ class EmergencyTests(TestCase):
         register = reverse('emergency:register', args=[self.patient.pk])
         pages = [reverse('emergency:dashboard'), self.url('detail', case)]
         for user, can_register, can_view in [
-            (self.receptionist, 200, 403), (self.admin, 200, 403),
+            (self.receptionist, 200, 403), (self.admin, 200, 200),
             (self.nurse, 200, 200), (self.doctor, 200, 200),
             (self.manager, 403, 403), (self.lab, 403, 403),
         ]:

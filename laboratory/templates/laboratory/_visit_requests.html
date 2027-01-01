@@ -4,7 +4,7 @@
         <ul class="list-group list-group-flush">
             {% for lab in lab_requests %}
                 <li class="list-group-item">
-                    <strong>{{ lab.test_name }}</strong>
+                    {% if request.user.role == 'DOCTOR' %}<a href="{% url 'laboratory:detail' lab.pk %}"><strong>{{ lab.test_name }}</strong></a>{% else %}<strong>{{ lab.test_name }}</strong>{% endif %}
                     <span class="badge {% if lab.status == 'COMPLETED' %}bg-success{% elif lab.status == 'IN_PROGRESS' %}bg-primary{% else %}bg-secondary{% endif %}">
                         {{ lab.get_status_display }}
                     </span>

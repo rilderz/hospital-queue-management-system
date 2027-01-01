@@ -1,0 +1,44 @@
+{% extends "clinical/base.html" %}
+{% load billing_format %}
+
+{% block title %}Bills | Hospital Management System{% endblock %}
+
+{% block content %}
+
+{% include "billing/_nav.html" %}
+
+<h2 class="mb-3">Bills</h2>
+
+<form method="get" class="d-flex gap-2 mb-3">
+    <input type="search" name="q" value="{{ query }}" class="form-control" placeholder="Bill number, visit number or patient number" aria-label="Search bills">
+    <select name="status" class="form-select" aria-label="Payment status">
+        <option value="">All statuses</option>
+        {% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary">Search</button>
+</form>
+
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead><tr><th>Bill</th><th>Patient</th><th>Visit</th><th>Date</th><th class="text-end">Charges</th><th class="text-end">Paid</th><th class="text-end">Balance</th><th>Status</th></tr></thead>
+        <tbody>
+            {% for bill in page %}
+                <tr>
+                    <td><a href="{% url 'billing:bill_detail' bill.pk %}">{{ bill.bill_number }}</a></td>
+                    <td>{{ bill.patient.first_name }} {{ bill.patient.last_name }}<br><small class="text-muted">{{ bill.patient.patient_number }}</small></td>
+                    <td>{{ bill.visit.visit_number }}</td>
+                    <td>{{ bill.created_at|date:"d M Y" }}</td>
+                    <td class="text-end">{{ bill.total_charges|kes }}</td>
+                    <td class="text-end">{{ bill.total_paid|kes }}</td>
+                    <td class="text-end">{{ bill.balance|kes }}</td>
+                    <td><span class="badge {% if bill.status == 'PAID' %}bg-success{% elif bill.status == 'PARTIALLY_PAID' %}bg-warning text-dark{% else %}bg-danger{% endif %}">{{ bill.get_status_display }}</span></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="8" class="text-center text-muted py-3">No bills found.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% include "billing/_pages.html" %}
+
+{% endblock %}

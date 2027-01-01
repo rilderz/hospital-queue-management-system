@@ -5,10 +5,14 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
+from .cancellation import require_confirmation
 from .models import Department, QueueTicket
 from .services import (
+    CANCEL_IN_SERVICE_ROLES,
+    CANCEL_ROLES,
     NoWaitingTickets,
     call_next_ticket,
+    cancel_ticket,
     start_service,
     complete_service,
     change_ticket_priority,
@@ -110,6 +114,7 @@ def queue_dashboard(request):
 
     can_change_priority = (
         department is not None
+        and department.code == 'TRIAGE'
         and request.user.role in ['NURSE', 'DOCTOR']
         and request.user.assigned_department_id == department.pk
     )
@@ -124,7 +129,11 @@ def queue_dashboard(request):
 
     # OPD tickets are completed from the consultation page, by a doctor.
     can_open_consultation = is_opd and user_role == 'DOCTOR'
-    can_complete_service = not is_opd and user_role in [
+
+    # Triage tickets are completed by saving the assessment.
+    is_triage = department is not None and department.code == 'TRIAGE'
+    can_assess = is_triage and user_role in ['NURSE', 'DOCTOR']
+    can_complete_service = not (is_opd or is_triage) and user_role in [
         'NURSE', 'DOCTOR', 'LABORATORY', 'PHARMACIST',
     ]
 
@@ -149,7 +158,10 @@ def queue_dashboard(request):
             'can_change_priority': can_change_priority,
             'can_undo_priority': can_undo_priority,
             'can_call_next': can_call_next,
+            'can_cancel': user_role in CANCEL_ROLES,
+            'can_cancel_in_service': user_role in CANCEL_IN_SERVICE_ROLES,
             'can_open_consultation': can_open_consultation,
+            'can_assess': can_assess,
             'can_complete_service': can_complete_service,
         },
     )
@@ -208,6 +220,30 @@ def start_patient_service(request, ticket_id):
 
     except QueueTicket.DoesNotExist:
         messages.error(request, 'The requested ticket does not exist.')
+
+    return queue_redirect(department_id)
+
+
+@login_required
+@require_POST
+def cancel_patient_ticket(request, ticket_id):
+    department_id = request.POST.get('department_id')
+
+    try:
+        require_confirmation(request.POST)
+        ticket = cancel_ticket(
+            ticket_id=ticket_id,
+            reason=request.POST.get('reason', ''),
+            actor=request.user,
+        )
+
+        messages.success(
+            request,
+            f'Ticket {ticket.ticket_number} has been cancelled.',
+        )
+
+    except (PermissionError, ValueError) as error:
+        messages.error(request, str(error))
 
     return queue_redirect(department_id)
 

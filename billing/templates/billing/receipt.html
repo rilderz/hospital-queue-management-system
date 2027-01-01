@@ -1,0 +1,44 @@
+{% extends "clinical/base.html" %}
+{% load billing_format %}
+
+{% block title %}Receipt {{ payment.receipt_number }} | Hospital Management System{% endblock %}
+
+{% block content %}
+
+{% include "billing/_nav.html" %}
+
+<div class="mx-auto" style="max-width: 620px;">
+    <div class="text-center mb-3">
+        <h3 class="mb-1">{{ hospital_name }}</h3>
+        <div>Payment Receipt</div>
+    </div>
+
+    <table class="table table-sm">
+        <tbody>
+        <tr><th class="w-50">Receipt Number</th><td><strong>{{ payment.receipt_number }}</strong></td></tr>
+        <tr><th class="w-50">Payment Date</th><td>{{ payment.paid_at|date:"d M Y, H:i" }}</td></tr>
+        <tr><th class="w-50">Patient Name</th><td>{{ patient.first_name }} {{ patient.middle_name }} {{ patient.last_name }}</td></tr>
+        <tr><th class="w-50">Patient Number</th><td>{{ patient.patient_number }}</td></tr>
+        <tr><th class="w-50">Visit Number</th><td>{{ visit.visit_number }}</td></tr>
+        <tr><th class="w-50">Bill Number</th><td>{{ bill.bill_number }}</td></tr>
+        <tr><th class="w-50">Payment Method</th><td>{{ payment.get_method_display }}</td></tr>
+        <tr><th class="w-50">Transaction Reference</th><td>{{ payment.reference|default:"-" }}</td></tr>
+        <tr><th class="w-50">Total Bill Amount</th><td>{{ payment.bill_total|kes }}</td></tr>
+        <tr><th class="w-50">Previously Paid</th><td>{{ payment.previously_paid|kes }}</td></tr>
+        <tr><th class="w-50">Amount Paid</th><td><strong>{{ payment.amount|kes }}</strong></td></tr>
+        <tr><th class="w-50">Remaining Balance</th><td>{{ payment.balance_after|kes }}</td></tr>
+        <tr><th class="w-50">Cashier</th><td>{% firstof payment.received_by.get_full_name payment.received_by.username "Unknown staff member" %}</td></tr>
+{% if payment.notes %}
+        <tr><th class="w-50">Notes</th><td>{{ payment.notes }}</td></tr>
+{% endif %}
+        </tbody>
+    </table>
+    <p class="text-muted small text-center">Bill amounts are as at the time of this payment.</p>
+
+    <div class="d-flex justify-content-center gap-2 d-print-none">
+        <button type="button" class="btn btn-primary" onclick="window.print()">Print Receipt</button>
+        <a class="btn btn-outline-secondary" href="{% url 'billing:bill_detail' bill.pk %}">Back to Bill</a>
+    </div>
+</div>
+
+{% endblock %}

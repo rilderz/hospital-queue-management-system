@@ -1,0 +1,89 @@
+{% load billing_format %}
+{# Everything recorded for one visit. Needs show_clinical and show_billing. #}
+{% with tickets=visit.queue_tickets.all %}{% if tickets %}
+    <h6>Queue Tickets</h6>
+    <div class="table-responsive"><table class="table table-sm">
+        <thead><tr><th>Ticket</th><th>Department</th><th>Priority</th><th>Status</th><th>Joined</th><th>Called</th><th>Started</th><th>Completed</th></tr></thead>
+        <tbody>{% for ticket in tickets %}
+            <tr><td>{{ ticket.ticket_number }}</td><td>{{ ticket.department.name }}</td><td>{{ ticket.get_priority_display }}</td><td>{{ ticket.get_status_display }}</td><td>{{ ticket.created_at|date:"d M, H:i" }}</td><td>{{ ticket.called_at|date:"d M, H:i"|default:"—" }}</td><td>{{ ticket.started_at|date:"d M, H:i"|default:"—" }}</td><td>{{ ticket.completed_at|date:"d M, H:i"|default:"—" }}</td></tr>
+            {% if show_clinical %}{% for event in ticket.notable_events %}
+                <tr><td></td><td colspan="7" class="text-muted small">{{ event.created_at|date:"d M, H:i" }}: {{ event.description }} ({% firstof event.performed_by.get_full_name event.performed_by.username "Unknown staff member" %})</td></tr>
+            {% endfor %}{% endif %}
+        {% endfor %}</tbody>
+    </table></div>
+{% endif %}{% endwith %}
+
+{% if show_clinical %}
+{% with triage=visit.clinical_assessment %}{% if triage %}
+    <h6>Triage Assessment{% if not triage.is_completed %} (not completed){% endif %}</h6>
+    <p>
+        <strong>Priority:</strong> {{ triage.get_priority_display }}. <strong>Reason:</strong> {{ triage.priority_justification|default:"Not recorded" }}<br>
+        <strong>Complaint:</strong> {{ triage.chief_complaint }}<br>
+        {% if triage.symptoms %}<strong>Symptoms:</strong> {{ triage.symptoms|linebreaksbr }}<br>{% endif %}
+        Temperature {{ triage.temperature_c|default_if_none:"—" }} °C, BP {{ triage.systolic_bp|default_if_none:"—" }}/{{ triage.diastolic_bp|default_if_none:"—" }} mmHg, pulse {{ triage.pulse_bpm|default_if_none:"—" }} bpm, respiratory rate {{ triage.respiratory_rate|default_if_none:"—" }}, oxygen {{ triage.oxygen_saturation|default_if_none:"—" }} %, weight {{ triage.weight_kg|default_if_none:"—" }} kg<br>
+        {% if triage.clinical_notes %}<strong>Notes:</strong> {{ triage.clinical_notes|linebreaksbr }}<br>{% endif %}
+        <span class="text-muted">{{ triage.assessed_at|date:"d M Y, H:i" }}, {% firstof triage.assessed_by.get_full_name triage.assessed_by.username "Unknown staff member" %}</span>
+    </p>
+{% endif %}{% endwith %}
+
+{% with case=visit.emergency_case %}{% if case %}
+    <h6>Emergency Case {{ case.case_number }} ({{ case.get_status_display }})</h6>
+    <p>
+        <strong>Problem:</strong> {{ case.presenting_problem|linebreaksbr }}<br>
+        <strong>Clinician:</strong> {% firstof case.assigned_clinician.get_full_name case.assigned_clinician.username "Unassigned" %}<br>
+        {% if case.outcome %}<strong>Outcome:</strong> {{ case.get_outcome_display }}. {{ case.closing_summary|linebreaksbr }}{% endif %}
+    </p>
+    <ul class="small">
+        {% for event in case.events.all reversed %}
+            <li>{{ event.created_at|date:"d M, H:i" }} {{ event.get_event_type_display }}: {{ event.description|linebreaksbr }} <span class="text-muted">({% firstof event.performed_by.get_full_name event.performed_by.username "Unknown staff member" %})</span></li>
+        {% endfor %}
+    </ul>
+{% endif %}{% endwith %}
+
+{% with consultation=visit.consultation %}{% if consultation %}
+    <h6>Consultation</h6>
+    <p>
+        <strong>History:</strong> {{ consultation.history|default:"Not recorded"|linebreaksbr }}<br>
+        <strong>Examination:</strong> {{ consultation.examination|default:"Not recorded"|linebreaksbr }}<br>
+        <strong>Diagnosis:</strong> {{ consultation.diagnosis|default:"Not recorded"|linebreaksbr }}<br>
+        <strong>Treatment plan:</strong> {{ consultation.treatment_plan|default:"Not recorded"|linebreaksbr }}<br>
+        <strong>Follow-up:</strong> {{ consultation.follow_up|default:"Not recorded"|linebreaksbr }}<br>
+        <span class="text-muted">{{ consultation.consulted_at|date:"d M Y, H:i" }}, {% firstof consultation.doctor.get_full_name consultation.doctor.username "Unknown staff member" %}</span>
+    </p>
+{% endif %}{% endwith %}
+
+{% with tests=visit.lab_requests.all %}{% if tests %}
+    <h6>Laboratory</h6>
+    <ul>
+        {% for test in tests %}
+            <li><strong>{{ test.test_name }}</strong> ({{ test.request_number }}, {{ test.get_status_display }}), requested {{ test.requested_at|date:"d M Y, H:i" }} by {% firstof test.requested_by.get_full_name test.requested_by.username "Unknown staff member" %}
+                {% include "queues/_cancelled.html" with record=test %}
+                {% if test.status == 'COMPLETED' %}<br>Result: {{ test.result|linebreaksbr }} <span class="text-muted">({{ test.completed_at|date:"d M Y, H:i" }}, {% firstof test.completed_by.get_full_name test.completed_by.username "Unknown staff member" %})</span>{% endif %}</li>
+        {% endfor %}
+    </ul>
+{% endif %}{% endwith %}
+
+{% for rx in visit.prescriptions.all %}
+    <h6>Prescription {{ rx.prescription_number }} ({{ rx.get_status_display }})</h6>
+    <p class="text-muted mb-1">{{ rx.prescribed_at|date:"d M Y, H:i" }}, {% firstof rx.prescribed_by.get_full_name rx.prescribed_by.username "Unknown staff member" %}</p>
+    {% include "queues/_cancelled.html" with record=rx %}
+    <ul>
+        {% for item in rx.items.all %}
+            <li><strong>{{ item.medicine }} {{ item.dosage }}</strong>, {{ item.instructions }}: {{ item.quantity_dispensed }} of {{ item.quantity_prescribed }} dispensed
+                {% for record in item.dispensing_records.all reversed %}<br><span class="text-muted">{{ record.quantity }} on {{ record.dispensed_at|date:"d M Y, H:i" }} by {% firstof record.dispensed_by.get_full_name record.dispensed_by.username "Unknown staff member" %}{% if record.note %}, {{ record.note }}{% endif %}</span>{% endfor %}</li>
+        {% endfor %}
+    </ul>
+{% endfor %}
+
+{% endif %}
+
+{% if show_billing and visit.bill %}
+    {% with bill=visit.bill %}
+        <h6>Billing</h6>
+        <p class="mb-1"><a href="{% url 'billing:bill_detail' bill.pk %}">{{ bill.bill_number }}</a>, {{ bill.get_status_display }}: charged {{ bill.total_charges|kes }}, paid {{ bill.total_paid|kes }}, balance {{ bill.balance|kes }}</p>
+        <ul>
+            {% for item in bill.items.all %}<li>{{ item.description }}, {{ item.quantity }} x {{ item.unit_price|kes }} = {{ item.amount|kes }}</li>{% endfor %}
+            {% for payment in bill.payments.all reversed %}<li>Paid {{ payment.amount|kes }} by {{ payment.get_method_display }} on {{ payment.paid_at|date:"d M Y, H:i" }} (<a href="{% url 'billing:receipt' payment.pk %}">{{ payment.receipt_number }}</a>)</li>{% endfor %}
+        </ul>
+    {% endwith %}
+{% endif %}

@@ -59,7 +59,7 @@
 
 <body>
 
-<nav class="navbar navbar-expand-lg">
+<nav class="navbar navbar-expand-lg d-print-none">
     <div class="container-fluid px-4">
 
         <a class="navbar-brand fw-bold" href="/accounts/dashboard/">
@@ -72,21 +72,23 @@
                 Dashboard
             </a>
 
-            <a class="nav-link" href="{% url 'queues:dashboard' %}">
-                Queue Management
-            </a>
+            {% if request.user.role == 'ADMIN' or request.user.assigned_department and request.user.role != 'CASHIER' and request.user.role != 'AUDITOR' %}
+                <a class="nav-link" href="{% url 'queues:dashboard' %}">
+                    Queue Management
+                </a>
+            {% endif %}
 
             {% if request.user.role == 'DOCTOR' and request.user.assigned_department.code == 'OPD' %}
                 <a class="nav-link" href="{% url 'clinical:consultation_dashboard' %}">
                     Consultations
                 </a>
-            {% elif request.user.role == 'NURSE' or request.user.role == 'DOCTOR' %}
+            {% elif request.user.assigned_department.code == 'TRIAGE' and request.user.role == 'NURSE' or request.user.assigned_department.code == 'TRIAGE' and request.user.role == 'DOCTOR' %}
                 <a class="nav-link" href="{% url 'clinical:triage_dashboard' %}">
                     Triage
                 </a>
             {% endif %}
 
-            {% if request.user.role == 'NURSE' or request.user.role == 'DOCTOR' %}
+            {% if request.user.role == 'NURSE' or request.user.role == 'DOCTOR' or request.user.role == 'ADMIN' %}
                 <a class="nav-link" href="{% url 'emergency:dashboard' %}">
                     Emergency
                 </a>
@@ -99,6 +101,24 @@
             {% elif request.user.role == 'LABORATORY' or request.user.role == 'ADMIN' %}
                 <a class="nav-link" href="{% url 'laboratory:dashboard' %}">
                     Laboratory
+                </a>
+            {% endif %}
+
+            {% if request.user.role == 'PHARMACIST' or request.user.role == 'ADMIN' %}
+                <a class="nav-link" href="{% url 'pharmacy:dashboard' %}">
+                    Pharmacy
+                </a>
+            {% endif %}
+
+            {% if request.user.role == 'CASHIER' or request.user.role == 'ADMIN' %}
+                <a class="nav-link" href="{% url 'billing:dashboard' %}">
+                    Billing
+                </a>
+            {% endif %}
+
+            {% if request.user.role == 'ADMIN' or request.user.role == 'AUDITOR' %}
+                <a class="nav-link" href="{% url 'reports:index' %}">
+                    Reports
                 </a>
             {% endif %}
 
@@ -117,7 +137,7 @@
 
     {% if messages %}
         {% for message in messages %}
-            <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show">
+            <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show d-print-none">
                 {{ message }}
                 <button
                     type="button"

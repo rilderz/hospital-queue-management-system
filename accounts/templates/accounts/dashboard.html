@@ -170,13 +170,105 @@
             text-decoration: underline;
         }
 
-        .coming-soon {
-            display: inline-block;
-            color: #8a6d3b;
-            background: #fcf3d9;
-            padding: 5px 9px;
-            border-radius: 5px;
-            font-size: 11px;
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 14px;
+            margin-bottom: 28px;
+        }
+
+        .stat {
+            background: white;
+            padding: 16px 18px;
+            border-radius: 10px;
+            border: 1px solid #edf0f4;
+            color: inherit;
+            text-decoration: none;
+        }
+
+        a.stat:hover {
+            border-color: #176b9b;
+        }
+
+        .stat small {
+            display: block;
+            color: #718096;
+            margin-bottom: 6px;
+        }
+
+        .stat strong {
+            color: #123b5d;
+            font-size: 20px;
+        }
+
+        .panel {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #edf0f4;
+            margin-bottom: 20px;
+            overflow-x: auto;
+        }
+
+        .panel h3 {
+            margin: 0 0 12px;
+            color: #176b9b;
+            font-size: 17px;
+        }
+
+        .panel table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        .panel th,
+        .panel td {
+            text-align: left;
+            padding: 9px 10px;
+            border-bottom: 1px solid #e8edf2;
+        }
+
+        .panel th {
+            background: #edf3f8;
+            color: #315a78;
+        }
+
+        .panel a {
+            color: #176b9b;
+            font-weight: bold;
+        }
+
+        .muted {
+            color: #718096;
+            font-size: 13px;
+        }
+
+        .quick-search {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .quick-search input {
+            flex: 1;
+            min-width: 220px;
+            padding: 10px;
+            border: 1px solid #cbd5e0;
+            border-radius: 6px;
+        }
+
+        .quick-search button,
+        .quick-search a {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 6px;
+            background: #176b9b;
+            color: white;
+            font-size: 14px;
+            font-weight: normal;
+            text-decoration: none;
+            cursor: pointer;
         }
 
         @media (max-width: 750px) {
@@ -235,9 +327,13 @@
             <a href="{% url 'patient_register' %}">
                 Register Patient
             </a>
+        {% elif user.role == 'NURSE' or user.role == 'DOCTOR' or user.role == 'QUEUE_MANAGER' %}
+            <a href="{% url 'patient_list' %}">
+                Patient Records
+            </a>
         {% endif %}
 
-        {% if user.role == 'ADMIN' or user.role == 'QUEUE_MANAGER' or user.role == 'RECEPTIONIST' or user.role == 'NURSE' or user.role == 'DOCTOR' or user.role == 'LABORATORY' or user.role == 'PHARMACIST' %}
+        {% if user.role == 'ADMIN' or user.assigned_department and user.role != 'CASHIER' and user.role != 'AUDITOR' %}
             <a href="{% url 'queues:dashboard' %}">
                 Queue Management
             </a>
@@ -247,13 +343,13 @@
             <a href="{% url 'clinical:consultation_dashboard' %}">
                 Consultations
             </a>
-        {% elif user.role == 'ADMIN' or user.role == 'NURSE' or user.role == 'DOCTOR' %}
+        {% elif user.assigned_department.code == 'TRIAGE' and user.role == 'NURSE' or user.assigned_department.code == 'TRIAGE' and user.role == 'DOCTOR' %}
             <a href="/clinical/triage/">
                 Triage Services
             </a>
         {% endif %}
 
-        {% if user.role == 'NURSE' or user.role == 'DOCTOR' %}
+        {% if user.role == 'NURSE' or user.role == 'DOCTOR' or user.role == 'ADMIN' %}
             <a href="{% url 'emergency:dashboard' %}">
                 Emergency
             </a>
@@ -269,7 +365,25 @@
             </a>
         {% endif %}
 
-        {% if user.role == 'ADMIN' %}
+        {% if user.role == 'ADMIN' or user.role == 'PHARMACIST' %}
+            <a href="{% url 'pharmacy:dashboard' %}">
+                Pharmacy
+            </a>
+        {% endif %}
+
+        {% if user.role == 'ADMIN' or user.role == 'CASHIER' %}
+            <a href="{% url 'billing:dashboard' %}">
+                Billing
+            </a>
+        {% endif %}
+
+        {% if user.role == 'ADMIN' or user.role == 'AUDITOR' %}
+            <a href="{% url 'reports:index' %}">
+                Reports
+            </a>
+        {% endif %}
+
+        {% if user.is_staff %}
             <a href="/admin/">
                 Administration
             </a>
@@ -288,6 +402,49 @@
             <strong>{{ role_title }}</strong>
         </div>
 
+        {% if user.role == 'RECEPTIONIST' %}
+            <div class="panel">
+                <h3>Find a Patient</h3>
+                <form method="get" action="{% url 'patient_list' %}" class="quick-search">
+                    <input type="search" name="q" placeholder="Patient number, name or phone" aria-label="Find a patient" required>
+                    <button type="submit">Search</button>
+                    <a href="{% url 'patient_register' %}">Register Patient</a>
+                </form>
+                <p class="muted">To register a visit, find the patient and open their record.</p>
+            </div>
+        {% endif %}
+
+        <div class="stats">
+            {% for stat in stats %}
+                {% if stat.url %}
+                    <a class="stat" href="{{ stat.url }}"><small>{{ stat.label }}</small><strong>{{ stat.value }}</strong></a>
+                {% else %}
+                    <div class="stat"><small>{{ stat.label }}</small><strong>{{ stat.value }}</strong></div>
+                {% endif %}
+            {% endfor %}
+        </div>
+
+        {% for table in tables %}
+            <section class="panel">
+                <h3>{{ table.title }}</h3>
+                {% if table.rows %}
+                    <table>
+                        <thead><tr>{% for column in table.columns %}<th>{{ column }}</th>{% endfor %}{% if table.has_links %}<th></th>{% endif %}</tr></thead>
+                        <tbody>
+                            {% for row in table.rows %}
+                                <tr>{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}{% if table.has_links %}<td><a href="{{ row.url }}">Open</a></td>{% endif %}</tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    {% if table.has_more %}
+                        <p class="muted">Showing {{ table.limit }} only.{% if table.more %} <a href="{{ table.more }}">View all</a>{% endif %}</p>
+                    {% endif %}
+                {% else %}
+                    <p class="muted">Nothing to show.</p>
+                {% endif %}
+            </section>
+        {% endfor %}
+
         <h2 class="section-title">Your Workspace</h2>
 
         <div class="cards">
@@ -302,7 +459,7 @@
                 </div>
             {% endif %}
 
-            {% if user.role == 'ADMIN' or user.role == 'QUEUE_MANAGER' or user.role == 'RECEPTIONIST' or user.role == 'NURSE' or user.role == 'DOCTOR' or user.role == 'LABORATORY' or user.role == 'PHARMACIST' %}
+            {% if user.role == 'ADMIN' or user.assigned_department and user.role != 'CASHIER' and user.role != 'AUDITOR' %}
                 <div class="card">
                     <h3>Queue Management</h3>
                     <p>Manage patient flow, waiting tickets, department queues and service progression.</p>
@@ -320,7 +477,7 @@
                         Open Consultations →
                     </a>
                 </div>
-            {% elif user.role == 'ADMIN' or user.role == 'NURSE' or user.role == 'DOCTOR' %}
+            {% elif user.assigned_department.code == 'TRIAGE' and user.role == 'NURSE' or user.assigned_department.code == 'TRIAGE' and user.role == 'DOCTOR' %}
                 <div class="card">
                     <h3>Clinical Services</h3>
                     <p>Access Triage, patient assessments and clinical priority workflows.</p>
@@ -330,7 +487,7 @@
                 </div>
             {% endif %}
 
-            {% if user.role == 'NURSE' or user.role == 'DOCTOR' %}
+            {% if user.role == 'NURSE' or user.role == 'DOCTOR' or user.role == 'ADMIN' %}
                 <div class="card">
                     <h3>Emergency</h3>
                     <p>View and manage emergency cases outside the ordinary queues.</p>
@@ -363,8 +520,10 @@
             {% if user.role == 'ADMIN' or user.role == 'PHARMACIST' %}
                 <div class="card">
                     <h3>Pharmacy</h3>
-                    <p>Manage pharmacy workflows and dispensing records.</p>
-                    <span class="coming-soon">Under Development</span>
+                    <p>View prescriptions and record dispensed medicines.</p>
+                    <a href="{% url 'pharmacy:dashboard' %}">
+                        Open Pharmacy →
+                    </a>
                 </div>
             {% endif %}
 
@@ -372,19 +531,23 @@
                 <div class="card">
                     <h3>Billing</h3>
                     <p>Manage patient billing and payment records.</p>
-                    <span class="coming-soon">Under Development</span>
+                    <a href="{% url 'billing:dashboard' %}">
+                        Open Billing →
+                    </a>
                 </div>
             {% endif %}
 
             {% if user.role == 'ADMIN' or user.role == 'AUDITOR' %}
                 <div class="card">
-                    <h3>Audit and Reports</h3>
-                    <p>Review system activity and operational reports.</p>
-                    <span class="coming-soon">Under Development</span>
+                    <h3>Reports</h3>
+                    <p>Patient, visit, queue, clinical, laboratory, pharmacy and financial reports.</p>
+                    <a href="{% url 'reports:index' %}">
+                        Open Reports →
+                    </a>
                 </div>
             {% endif %}
 
-            {% if user.role == 'ADMIN' %}
+            {% if user.is_staff %}
                 <div class="card">
                     <h3>System Administration</h3>
                     <p>Manage staff accounts, departments and system configuration.</p>

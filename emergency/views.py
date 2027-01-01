@@ -6,6 +6,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from patients.models import Patient
+from queues.cancellation import require_confirmation
+from queues.models import QueueTicket
 
 from . import services
 from .forms import (
@@ -30,7 +32,7 @@ def require_emergency_role(user, roles):
 def dashboard(request):
     """Display open emergency cases and those closed today."""
 
-    require_emergency_role(request.user, services.CLINICAL_ROLES)
+    require_emergency_role(request.user, services.VIEW_ROLES)
 
     cases = EmergencyCase.objects.select_related(
         'visit__patient', 'assigned_clinician',
@@ -56,9 +58,20 @@ def register(request, patient_pk):
 
     patient = get_object_or_404(Patient, pk=patient_pk, is_active=True)
     form = EmergencyRegistrationForm(request.POST or None)
+    tickets = QueueTicket.objects.filter(
+        visit__patient=patient,
+        status__in=[
+            QueueTicket.Status.WAITING,
+            QueueTicket.Status.CALLED,
+            QueueTicket.Status.IN_SERVICE,
+        ],
+    )
 
     if request.method == 'POST' and form.is_valid():
         try:
+            if tickets.exists():
+                require_confirmation(request.POST)
+
             case = services.open_emergency_case(
                 patient_id=patient.pk,
                 presenting_problem=form.cleaned_data['presenting_problem'],
@@ -82,7 +95,7 @@ def register(request, patient_pk):
     return render(
         request,
         'emergency/register.html',
-        {'form': form, 'patient': patient},
+        {'form': form, 'patient': patient, 'tickets': tickets},
     )
 
 
@@ -95,7 +108,9 @@ def render_case(request, case, **bound_forms):
         'patient': case.visit.patient,
         'events': case.events.select_related('performed_by'),
         'lab_requests': case.visit.lab_requests.all(),
+        'prescriptions': case.visit.prescriptions.prefetch_related('items'),
         'is_open': case.status != EmergencyCase.Status.CLOSED,
+        'can_act': request.user.role in services.CLINICAL_ROLES,
         'can_close': request.user.role == 'DOCTOR',
         'next_statuses': [
             (status.value, status.label)
@@ -123,7 +138,7 @@ def get_case(case_id):
 
 @login_required
 def detail(request, case_id):
-    require_emergency_role(request.user, services.CLINICAL_ROLES)
+    require_emergency_role(request.user, services.VIEW_ROLES)
     return render_case(request, get_case(case_id))
 
 

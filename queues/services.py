@@ -3,6 +3,7 @@ from django.utils import timezone
 
 from patients.models import Visit
 
+from .cancellation import clean_reason, require_cancellable
 from .models import (
     Department,
     QueueTicket,
@@ -140,12 +141,10 @@ def create_queue_ticket(visit_id, department_id, actor=None):
             "The selected department does not exist or is inactive."
         )
 
-    # An OPD-assigned receptionist may create the initial
-    # Triage ticket during patient intake.
+    # Every outpatient starts in Triage, whichever desk the
+    # receptionist works at.
     is_reception_intake_to_triage = (
         actor.role == 'RECEPTIONIST'
-        and actor.assigned_department_id is not None
-        and actor.assigned_department.code == 'OPD'
         and department.code == 'TRIAGE'
     )
 
@@ -183,20 +182,22 @@ def create_queue_ticket(visit_id, department_id, actor=None):
             "join an ordinary queue."
         )
 
+    # One patient, one place in the hospital's queues at a time.
     existing_ticket = QueueTicket.objects.filter(
-        visit=visit,
-        department=department,
+        visit__patient_id=visit.patient_id,
         status__in=[
             QueueTicket.Status.WAITING,
             QueueTicket.Status.CALLED,
             QueueTicket.Status.IN_SERVICE,
         ],
-    ).exists()
+    ).select_related('department').first()
 
-    if existing_ticket:
+    if existing_ticket is not None:
         raise ValueError(
-            "This visit already has an active ticket "
-            "in the selected department."
+            f"This patient is already in the "
+            f"{existing_ticket.department.name} queue with ticket "
+            f"{existing_ticket.ticket_number}. Complete or cancel "
+            f"that ticket first."
         )
 
     ticket = QueueTicket.objects.create(
@@ -344,6 +345,73 @@ def start_service(ticket_id, actor=None):
             f"{ticket.ticket_number}."
         ),
     )
+
+    return ticket
+
+
+# ============================================================
+# CANCEL A TICKET (PATIENT LEFT OR DID NOT RESPOND)
+# ============================================================
+
+CANCEL_ROLES = [
+    'ADMIN', 'RECEPTIONIST', 'QUEUE_MANAGER', 'NURSE', 'DOCTOR',
+]
+
+# Reception cannot end a visit that clinical staff have started.
+CANCEL_IN_SERVICE_ROLES = ['ADMIN', 'QUEUE_MANAGER', 'NURSE', 'DOCTOR']
+
+
+@transaction.atomic
+def cancel_ticket(ticket_id, reason, actor=None):
+    """End the visit of a patient who left before being seen to."""
+
+    require_role(actor, CANCEL_ROLES, 'cancel a queue ticket')
+
+    reason = clean_reason(reason, 'ticket')
+    ticket, department = get_locked_ticket_and_department(ticket_id)
+
+    require_department_access(actor, department, 'cancel tickets')
+
+    require_cancellable(ticket, 'ticket', [
+        QueueTicket.Status.WAITING,
+        QueueTicket.Status.CALLED,
+        QueueTicket.Status.IN_SERVICE,
+    ])
+
+    if ticket.status == QueueTicket.Status.IN_SERVICE:
+        require_role(
+            actor, CANCEL_IN_SERVICE_ROLES, 'cancel a ticket in service'
+        )
+
+    visit = Visit.objects.select_for_update().get(pk=ticket.visit_id)
+    previous_status = ticket.status
+
+    ticket.status = QueueTicket.Status.CANCELLED
+    ticket.save(update_fields=['status'])
+
+    QueueEvent.objects.create(
+        ticket=ticket,
+        event_type=QueueEvent.EventType.CANCELLED,
+        performed_by=actor,
+        previous_status=previous_status,
+        new_status=ticket.status,
+        description=(
+            f"Ticket {ticket.ticket_number} cancelled: {reason}"
+        ),
+    )
+
+    has_active_ticket = QueueTicket.objects.filter(
+        visit=visit,
+        status__in=[
+            QueueTicket.Status.WAITING,
+            QueueTicket.Status.CALLED,
+            QueueTicket.Status.IN_SERVICE,
+        ],
+    ).exists()
+
+    if not has_active_ticket:
+        visit.status = Visit.Status.CANCELLED
+        visit.save(update_fields=['status', 'updated_at'])
 
     return ticket
 
@@ -762,8 +830,10 @@ def undo_latest_priority_change(department_id, actor=None):
         2. Queue ticket
         3. Undo action
 
-    Strict LIFO is enforced. An ineligible latest action blocks
-    undoing earlier actions. Original audit events are preserved.
+    LIFO order applies among patients who are still waiting. Once a
+    patient is called, their priority change is settled: it can no
+    longer be undone, and it does not block other patients' changes.
+    Original audit events are preserved.
     """
 
     require_role(
@@ -794,6 +864,7 @@ def undo_latest_priority_change(department_id, actor=None):
         .filter(
             department=department,
             undone_at__isnull=True,
+            original_event__ticket__status=QueueTicket.Status.WAITING,
         )
         .order_by('-created_at', '-id')
         .values('pk', 'original_event__ticket_id')
@@ -853,12 +924,10 @@ def undo_latest_priority_change(department_id, actor=None):
             "The undo action and ticket do not match."
         )
 
-    # Strict LIFO: do not skip an ineligible latest action.
     if ticket.status != QueueTicket.Status.WAITING:
         raise ValueError(
             "The latest priority change cannot be undone because "
-            "its patient is no longer waiting. Earlier priority "
-            "changes cannot be undone until this action is resolved."
+            "its patient is no longer waiting."
         )
 
     previous_priority = ticket.priority
@@ -879,7 +948,24 @@ def undo_latest_priority_change(department_id, actor=None):
 
     # 5. Restore the previous priority.
     ticket.priority = restored_priority
-    ticket.priority_set_by = original_event.performed_by
+
+    # Credit whoever set the restored priority, not the person whose
+    # change is being undone. Nobody set the default priority.
+    standing_action = (
+        QueueUndoAction.objects
+        .filter(
+            original_event__ticket=ticket,
+            undone_at__isnull=True,
+        )
+        .exclude(pk=action.pk)
+        .select_related('original_event__performed_by')
+        .order_by('-created_at', '-id')
+        .first()
+    )
+    ticket.priority_set_by = (
+        standing_action.original_event.performed_by
+        if standing_action is not None else None
+    )
 
     ticket.save(
         update_fields=['priority', 'priority_set_by']

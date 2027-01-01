@@ -9,7 +9,10 @@
         <h2 class="mb-1">Emergency Case {{ case.case_number }}</h2>
         <p class="text-muted mb-0">{{ case.get_status_display }}, visit {{ visit.visit_number }}</p>
     </div>
-    <a href="{% url 'emergency:dashboard' %}" class="btn btn-outline-secondary">Back to Emergency Cases</a>
+    <div class="d-flex gap-2">
+        <a href="{% url 'patient_history' patient.pk %}" class="btn btn-outline-primary">Full Patient History</a>
+        <a href="{% url 'emergency:dashboard' %}" class="btn btn-outline-secondary">Back to Emergency Cases</a>
+    </div>
 </div>
 
 <div class="card mb-4">
@@ -56,15 +59,20 @@
 
 {% include "laboratory/_visit_requests.html" %}
 
+{% include "pharmacy/_visit_prescriptions.html" %}
+
 {% if is_open and can_close %}
     <p>
         <a href="{% url 'laboratory:request_test' visit.pk %}" class="btn btn-outline-primary">
             Request Lab Test
         </a>
+        <a href="{% url 'pharmacy:prescribe' visit.pk %}" class="btn btn-outline-primary">
+            Prescribe Medicine
+        </a>
     </p>
 {% endif %}
 
-{% if is_open %}
+{% if is_open and can_act %}
     <div class="row">
         <div class="col-md-6 mb-4">
             <h5>Progress</h5>
@@ -112,7 +120,7 @@
             </div>
         </form>
     {% endif %}
-{% else %}
+{% elif not is_open %}
     <div class="alert alert-secondary">
         <strong>{{ case.get_outcome_display }}</strong>, closed {{ case.closed_at|date:"d M Y, H:i" }}
         by {% firstof case.closed_by.get_full_name case.closed_by.username "Unknown staff member" %}.<br>

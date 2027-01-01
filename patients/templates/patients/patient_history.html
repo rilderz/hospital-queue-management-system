@@ -1,0 +1,45 @@
+{% extends "clinical/base.html" %}
+
+{% block title %}Patient History | Hospital Management System{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <h2 class="mb-0">Patient History</h2>
+    <div class="d-flex gap-2 d-print-none">
+        <button type="button" class="btn btn-outline-secondary" onclick="window.print()">Print</button>
+        <a href="{% url 'patient_detail' patient.pk %}" class="btn btn-outline-secondary">Patient Record</a>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body row">
+        <div class="col-md-4 mb-2"><strong>Name</strong><br>{{ patient.first_name }} {{ patient.middle_name }} {{ patient.last_name }}</div>
+        <div class="col-md-4 mb-2"><strong>Patient Number</strong><br>{{ patient.patient_number }}</div>
+        <div class="col-md-4 mb-2"><strong>Date of Birth / Gender</strong><br>{{ patient.date_of_birth|date:"d M Y" }}, {{ patient.get_gender_display }}</div>
+        <div class="col-md-4 mb-2"><strong>Phone</strong><br>{{ patient.phone_number|default:"Not provided" }}</div>
+        <div class="col-md-4 mb-2"><strong>Emergency Contact</strong><br>{{ patient.emergency_contact_name|default:"Not provided" }} {{ patient.emergency_contact_phone }}</div>
+        <div class="col-md-4 mb-2"><strong>Registered</strong><br>{{ patient.created_at|date:"d M Y" }}, {{ page.paginator.count }} visit{{ page.paginator.count|pluralize }}</div>
+    </div>
+</div>
+
+{% for visit in page %}
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between flex-wrap">
+            <strong>{{ visit.visit_date|date:"d M Y, H:i" }}, {{ visit.visit_number }}</strong>
+            <span>{% if visit.emergency_case %}<span class="badge bg-danger">Emergency</span>{% endif %} {{ visit.get_status_display }}{% if visit.completed_at %} {{ visit.completed_at|date:"d M Y, H:i" }}{% endif %}</span>
+        </div>
+        <div class="card-body">
+            <p><strong>Reason for visit:</strong> {{ visit.reason_for_visit|default:"Not provided" }}
+                <span class="text-muted">(registered by {% firstof visit.registered_by.get_full_name visit.registered_by.username "Unknown staff member" %})</span></p>
+
+            {% include "patients/_visit_records.html" with show_clinical=True %}
+        </div>
+    </div>
+{% empty %}
+    <p class="text-muted">This patient has no visits yet.</p>
+{% endfor %}
+
+{% include "billing/_pages.html" %}
+
+{% endblock %}

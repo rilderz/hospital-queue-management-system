@@ -34,13 +34,19 @@ class QueueTicketAdmin(admin.ModelAdmin):
     )
     list_filter = ('department', 'priority', 'status')
     ordering = ('-created_at',)
+    # Status changes, including cancelling, go through the queue pages,
+    # which check permission and record the history.
     readonly_fields = (
         'ticket_number',
+        'status',
         'created_at',
         'called_at',
         'started_at',
         'completed_at',
     )
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(QueueEvent)

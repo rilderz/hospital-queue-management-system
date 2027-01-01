@@ -156,9 +156,16 @@
     <div class="topbar">
         <h2>Patient Records</h2>
 
-        <a class="button" href="{% url 'patient_register' %}">
-            + Register Patient
-        </a>
+        <div>
+            <a class="button" href="{% url 'staff_dashboard' %}">
+                Dashboard
+            </a>
+            {% if can_register %}
+                <a class="button" href="{% url 'patient_register' %}">
+                    + Register Patient
+                </a>
+            {% endif %}
+        </div>
     </div>
 
     <form method="GET" class="search">

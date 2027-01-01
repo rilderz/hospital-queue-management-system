@@ -14,4 +14,5 @@ urlpatterns = [
     ),
     path('<uuid:request_id>/', views.detail, name='detail'),
     path('<uuid:request_id>/start/', views.start, name='start'),
+    path('<uuid:request_id>/cancel/', views.cancel, name='cancel'),
 ]

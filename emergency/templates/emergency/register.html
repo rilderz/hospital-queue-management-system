@@ -11,19 +11,20 @@
 </p>
 
 <div class="alert alert-warning">
-    The patient goes straight to the emergency dashboard. Any active Triage
-    or OPD ticket they hold is cancelled.
+    The patient goes straight to the emergency dashboard.
+    {% for ticket in tickets %}Queue ticket {{ ticket.ticket_number }} will be cancelled. {% endfor %}
 </div>
 
-<form method="post">
+<form method="post"{% if tickets %} onsubmit="if (!confirm('CANCEL this patient\'s queue ticket and open an emergency case?')) return false; this.confirmed.value = 'yes'; return true;"{% endif %}>
     {% csrf_token %}
+    <input type="hidden" name="confirmed" value="">
     <div class="mb-3">
         <label class="form-label" for="{{ form.presenting_problem.id_for_label }}">{{ form.presenting_problem.label }}</label>
         {{ form.presenting_problem }}
         {% for error in form.presenting_problem.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
     </div>
     <button type="submit" class="btn btn-danger">Open Emergency Case</button>
-    <a href="{% url 'patient_detail' patient.pk %}" class="btn btn-outline-secondary">Cancel</a>
+    <a href="{% url 'patient_detail' patient.pk %}" class="btn btn-outline-secondary">CANCEL</a>
 </form>
 
 {% endblock %}

@@ -168,6 +168,9 @@
         </div>
 
         <div>
+            <a href="{% url 'staff_dashboard' %}" class="button secondary">
+                Dashboard
+            </a>
             <a href="{% url 'patient_list' %}" class="button secondary">
                 Back to Patients
             </a>
@@ -207,9 +210,16 @@
         </div>
 
     </section>
-    <a href="{% url 'visit_register' patient.pk %}" class="button">
-        Register New Visit
-    </a>
+    {% if can_register %}
+        <a href="{% url 'visit_register' patient.pk %}" class="button">
+            Register New Visit
+        </a>
+    {% endif %}
+    {% if can_view_history %}
+        <a href="{% url 'patient_history' patient.pk %}" class="button">
+            Full Patient History
+        </a>
+    {% endif %}
     {% if request.user.role == 'ADMIN' or request.user.role == 'RECEPTIONIST' or request.user.role == 'NURSE' or request.user.role == 'DOCTOR' %}
         <a href="{% url 'emergency:register' patient.pk %}" class="button" style="background: #b91c1c;">
             Register Emergency
@@ -281,7 +291,7 @@
 
                     {% for visit in visits %}
                     <tr>
-                        <td>{{ visit.visit_number }}</td>
+                        <td><a href="{% url 'visit_detail' patient.pk visit.pk %}">{{ visit.visit_number }}</a></td>
                         <td>{{ visit.visit_date|date:"d M Y, H:i" }}</td>
                         <td>{{ visit.reason_for_visit }}</td>
                         <td>{{ visit.get_status_display }}</td>

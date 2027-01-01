@@ -454,6 +454,11 @@ def consultation(request, ticket_id):
                         'laboratory:request_test', visit_id=visit.pk
                     )
 
+                if action == 'prescribe':
+                    return redirect(
+                        'pharmacy:prescribe', visit_id=visit.pk
+                    )
+
                 return redirect(
                     'clinical:consultation', ticket_id=ticket.pk
                 )
@@ -478,12 +483,18 @@ def consultation(request, ticket_id):
                 .first()
             ),
             'lab_requests': visit.lab_requests.all(),
+            'prescriptions': (
+                visit.prescriptions.prefetch_related('items')
+            ),
             'previous_consultations': (
                 Consultation.objects
                 .filter(visit__patient=visit.patient)
                 .exclude(visit=visit)
                 .select_related('visit', 'doctor')
-                .prefetch_related('visit__lab_requests')
+                .prefetch_related(
+                    'visit__lab_requests',
+                    'visit__prescriptions__items',
+                )
                 .order_by('-consulted_at')[:5]
             ),
         },

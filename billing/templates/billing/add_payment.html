@@ -1,0 +1,29 @@
+{% extends "clinical/base.html" %}
+{% load billing_format %}
+
+{% block title %}Record Payment | Hospital Management System{% endblock %}
+
+{% block content %}
+
+{% include "billing/_nav.html" %}
+
+<h2 class="mb-3">Record Payment for {{ bill.bill_number }}</h2>
+
+{% include "billing/_bill_header.html" %}
+
+<form method="post" onsubmit="return confirm('Record this payment? It cannot be changed afterwards.');">
+    {% csrf_token %}
+    {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+    {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+    {% for field in form.visible_fields %}
+        <div class="mb-3">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-success">Save Payment</button>
+    <a class="btn btn-outline-secondary" href="{% url 'billing:bill_detail' bill.pk %}">Back to Bill</a>
+</form>
+
+{% endblock %}

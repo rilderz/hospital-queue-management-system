@@ -1,0 +1,43 @@
+{% extends "clinical/base.html" %}
+{% load billing_format %}
+
+{% block title %}Payments and Receipts | Hospital Management System{% endblock %}
+
+{% block content %}
+
+{% include "billing/_nav.html" %}
+
+<h2 class="mb-3">Payments and Receipts</h2>
+
+<form method="get" class="d-flex gap-2 mb-3">
+    <input type="search" name="q" value="{{ query }}" class="form-control" placeholder="Receipt, bill, visit, patient number or transaction reference" aria-label="Search payments">
+    <select name="method" class="form-select" aria-label="Payment method">
+        <option value="">All methods</option>
+        {% for value, label in methods %}<option value="{{ value }}"{% if value == method %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary">Search</button>
+</form>
+
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead><tr><th>Receipt</th><th>Date</th><th>Patient</th><th>Bill</th><th>Method</th><th class="text-end">Amount</th><th>Cashier</th></tr></thead>
+        <tbody>
+            {% for payment in page %}
+                <tr>
+                    <td><a href="{% url 'billing:receipt' payment.pk %}">{{ payment.receipt_number }}</a></td>
+                    <td>{{ payment.paid_at|date:"d M Y, H:i" }}</td>
+                    <td>{{ payment.bill.patient.first_name }} {{ payment.bill.patient.last_name }}<br><small class="text-muted">{{ payment.bill.patient.patient_number }}</small></td>
+                    <td><a href="{% url 'billing:bill_detail' payment.bill.pk %}">{{ payment.bill.bill_number }}</a></td>
+                    <td>{{ payment.get_method_display }}{% if payment.reference %}<br><small class="text-muted">{{ payment.reference }}</small>{% endif %}</td>
+                    <td class="text-end">{{ payment.amount|kes }}</td>
+                    <td>{% firstof payment.received_by.get_full_name payment.received_by.username "Unknown staff member" %}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-3">No payments found.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% include "billing/_pages.html" %}
+
+{% endblock %}

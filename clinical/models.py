@@ -69,6 +69,8 @@ class TriageAssessment(models.Model):
         default=QueueTicket.Priority.ROUTINE,
     )
 
+    priority_justification = models.TextField(blank=True)
+
     clinical_notes = models.TextField(blank=True)
 
     # Explicit triage completion tracking.

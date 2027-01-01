@@ -4,13 +4,13 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Exists, OuterRef
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from clinical.services import get_care_url
 from emergency.models import EmergencyCase
 from patients.models import Visit
-from queues.models import QueueTicket
+from queues.cancellation import require_confirmation
 
 from . import services
 from .forms import LabRequestForm, LabResultForm
@@ -81,26 +81,6 @@ def my_requests(request):
     )
 
 
-def get_care_url(visit):
-    """Where the doctor returns to after requesting tests."""
-
-    case = EmergencyCase.objects.filter(visit=visit).first()
-
-    if case is not None:
-        return reverse('emergency:detail', args=[case.pk])
-
-    ticket = QueueTicket.objects.filter(
-        visit=visit,
-        department__code='OPD',
-        status=QueueTicket.Status.IN_SERVICE,
-    ).first()
-
-    if ticket is not None:
-        return reverse('clinical:consultation', args=[ticket.pk])
-
-    return reverse('patient_detail', args=[visit.patient_id])
-
-
 @login_required
 def request_test(request, visit_id):
     """Request one or more investigations for the visit being treated."""
@@ -151,7 +131,9 @@ def detail(request, request_id):
     )
 
     lab_request = get_object_or_404(
-        lab_requests().select_related('started_by', 'completed_by'),
+        lab_requests().select_related(
+            'started_by', 'completed_by', 'cancelled_by',
+        ),
         pk=request_id,
     )
     form = LabResultForm(request.POST or None)
@@ -182,6 +164,11 @@ def detail(request, request_id):
             'patient': lab_request.visit.patient,
             'form': form,
             'can_process': request.user.role == 'LABORATORY',
+            'can_cancel': (
+                lab_request.status == LabRequest.Status.PENDING
+                and request.user.role == 'DOCTOR'
+                and lab_request.requested_by_id == request.user.pk
+            ),
         },
     )
 
@@ -197,5 +184,27 @@ def start(request, request_id):
     except (ValueError, PermissionError) as error:
         messages.error(request, str(error))
         return redirect('laboratory:dashboard')
+
+    return redirect('laboratory:detail', request_id=request_id)
+
+
+@login_required
+@require_POST
+def cancel(request, request_id):
+    require_lab_role(request.user, ['DOCTOR'])
+
+    try:
+        require_confirmation(request.POST)
+        lab_request = services.cancel_request(
+            request_id, request.POST.get('reason', ''), request.user
+        )
+        messages.success(
+            request,
+            f"Laboratory request {lab_request.request_number} has been "
+            f"cancelled.",
+        )
+
+    except (ValueError, PermissionError) as error:
+        messages.error(request, str(error))
 
     return redirect('laboratory:detail', request_id=request_id)

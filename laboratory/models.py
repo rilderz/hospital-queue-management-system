@@ -3,14 +3,17 @@ import uuid
 from django.conf import settings
 from django.db import models
 
+from queues.cancellation import CancellationDetails
 
-class LabRequest(models.Model):
+
+class LabRequest(CancellationDetails):
     """One laboratory investigation requested by a doctor for a visit."""
 
     class Status(models.TextChoices):
         PENDING = 'PENDING', 'Pending'
         IN_PROGRESS = 'IN_PROGRESS', 'In Progress'
         COMPLETED = 'COMPLETED', 'Completed'
+        CANCELLED = 'CANCELLED', 'Cancelled'
 
     id = models.UUIDField(
         primary_key=True,

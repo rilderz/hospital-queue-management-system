@@ -1,0 +1,23 @@
+{% if prescriptions %}
+    <div class="card mb-4">
+        <div class="card-header"><h5 class="mb-0">Prescriptions</h5></div>
+        <ul class="list-group list-group-flush">
+            {% for rx in prescriptions %}
+                <li class="list-group-item">
+                    {% if request.user.role == 'DOCTOR' %}
+                        <a href="{% url 'pharmacy:detail' rx.pk %}"><strong>{{ rx.prescription_number }}</strong></a>
+                    {% else %}
+                        <strong>{{ rx.prescription_number }}</strong>
+                    {% endif %}
+                    <span class="badge {% if rx.status == 'DISPENSED' %}bg-success{% elif rx.status == 'PARTIAL' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ rx.get_status_display }}</span>
+                    {% for item in rx.items.all %}
+                        <div>
+                            {{ item.medicine }} {{ item.dosage }}, {{ item.instructions }}
+                            <span class="text-muted">({{ item.quantity_dispensed }} of {{ item.quantity_prescribed }} dispensed)</span>
+                        </div>
+                    {% endfor %}
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+{% endif %}

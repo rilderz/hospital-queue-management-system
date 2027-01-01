@@ -1,26 +1,12 @@
 from django.db import transaction
 from django.utils import timezone
 
-from emergency.models import EmergencyCase
+from clinical.services import is_under_doctor_care
 from patients.models import Visit
-from queues.models import QueueTicket
+from queues.cancellation import clean_reason, require_cancellable
 from queues.services import require_role
 
 from .models import LabRequest
-
-
-def is_under_doctor_care(visit, doctor):
-    """True while a doctor is treating the visit in OPD or Emergency."""
-
-    if EmergencyCase.objects.open().filter(visit=visit).exists():
-        return True
-
-    return QueueTicket.objects.filter(
-        visit=visit,
-        department__code='OPD',
-        department_id=doctor.assigned_department_id,
-        status=QueueTicket.Status.IN_SERVICE,
-    ).exists()
 
 
 @transaction.atomic
@@ -59,7 +45,7 @@ def request_test(visit_id, test_name, clinical_reason='', actor=None):
     )
 
 
-def get_locked_request(request_id, expected_status, message):
+def get_locked_request(request_id, expected_status=None, message=''):
     lab_request = (
         LabRequest.objects
         .select_for_update()
@@ -70,7 +56,7 @@ def get_locked_request(request_id, expected_status, message):
     if lab_request is None:
         raise ValueError("The laboratory request does not exist.")
 
-    if lab_request.status != expected_status:
+    if expected_status and lab_request.status != expected_status:
         raise ValueError(message)
 
     return lab_request
@@ -127,5 +113,29 @@ def record_result(request_id, result, actor=None):
     lab_request.save(
         update_fields=['status', 'result', 'completed_by', 'completed_at']
     )
+
+    return lab_request
+
+
+@transaction.atomic
+def cancel_request(request_id, reason, actor=None):
+    """Withdraw a request the laboratory has not started."""
+
+    require_role(
+        actor, ['DOCTOR'], 'cancel laboratory requests'
+    )
+
+    reason = clean_reason(reason, 'laboratory request')
+    lab_request = get_locked_request(request_id)
+
+    if lab_request.requested_by_id != actor.pk:
+        raise PermissionError(
+            "Only the requesting doctor can cancel this laboratory request."
+        )
+
+    require_cancellable(
+        lab_request, 'laboratory request', [LabRequest.Status.PENDING]
+    )
+    lab_request.mark_cancelled(reason, actor)
 
     return lab_request

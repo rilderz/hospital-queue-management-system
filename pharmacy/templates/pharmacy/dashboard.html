@@ -1,0 +1,48 @@
+{% extends "clinical/base.html" %}
+
+{% block title %}Pharmacy | Hospital Management System{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center">
+    <h2>Pharmacy</h2>
+    <a href="{% url 'pharmacy:price_list' %}" class="btn btn-outline-secondary">Medicine Prices</a>
+</div>
+<p class="text-muted">Open emergencies are listed first, then the oldest prescriptions.</p>
+
+{% for title, prescriptions in sections %}
+    <h5>{{ title }}</h5>
+    <div class="table-responsive mb-4">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr><th>Prescription</th><th>Patient</th><th>Medicines</th><th>Prescribed By</th><th>Prescribed</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+                {% for rx in prescriptions %}
+                    <tr>
+                        <td><strong>{{ rx.prescription_number }}</strong></td>
+                        <td>
+                            {{ rx.visit.patient.first_name }} {{ rx.visit.patient.last_name }}
+                            <span class="text-muted small">{{ rx.visit.patient.patient_number }}</span>
+                            {% if rx.is_emergency %}<span class="badge bg-danger">Emergency</span>{% endif %}
+                        </td>
+                        <td>
+                            {% for item in rx.items.all %}
+                                <div>{{ item.medicine }} ({{ item.quantity_dispensed }}/{{ item.quantity_prescribed }})</div>
+                            {% endfor %}
+                        </td>
+                        <td>{% firstof rx.prescribed_by.get_full_name rx.prescribed_by.username "Unknown staff member" %}</td>
+                        <td>{{ rx.prescribed_at|date:"d M, H:i" }}</td>
+                        <td>
+                            <a href="{% url 'pharmacy:detail' rx.pk %}" class="btn btn-primary btn-sm">{% if request.user.role == 'PHARMACIST' and rx.status != 'DISPENSED' %}Dispense{% else %}View{% endif %}</a>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted py-3">None.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endfor %}
+
+{% endblock %}

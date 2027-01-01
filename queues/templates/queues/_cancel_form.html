@@ -1,0 +1,16 @@
+<details class="mb-4" style="margin-top: 10px;">
+    <summary style="cursor: pointer; color: #991b1b; font-weight: bold;">CANCEL</summary>
+    <form
+        method="post"
+        action="{{ cancel_url }}"
+        class="priority-form mt-2"
+        onsubmit="if (!confirm('CANCEL this {{ what }}? {{ effect }}This cannot be undone.')) return false; this.confirmed.value = 'yes'; return true;"
+    >
+        {% csrf_token %}
+        <input type="hidden" name="confirmed" value="">
+        {% if department_id %}<input type="hidden" name="department_id" value="{{ department_id }}">{% endif %}
+        <label for="cancel-{{ record_id }}">Reason for cancellation</label>
+        <input type="text" name="reason" id="cancel-{{ record_id }}" class="form-control mb-2" maxlength="300" required>
+        <button type="submit" class="btn btn-danger">CANCEL</button>
+    </form>
+</details>

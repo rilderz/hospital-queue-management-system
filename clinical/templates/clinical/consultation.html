@@ -13,9 +13,14 @@
         </p>
     </div>
 
-    <a href="{% url 'clinical:consultation_dashboard' %}" class="btn btn-outline-secondary">
-        Back to Consultations
-    </a>
+    <div class="d-flex gap-2">
+        <a href="{% url 'patient_history' patient.pk %}" class="btn btn-outline-primary">
+            Full Patient History
+        </a>
+        <a href="{% url 'clinical:consultation_dashboard' %}" class="btn btn-outline-secondary">
+            Back to Consultations
+        </a>
+    </div>
 </div>
 
 <div class="card mb-4">
@@ -47,7 +52,8 @@
                 <div class="col-md-4">Oxygen saturation: {{ triage.oxygen_saturation|default_if_none:"—" }} %</div>
                 <div class="col-md-4">Weight: {{ triage.weight_kg|default_if_none:"—" }} kg</div>
             </div>
-            <p class="mt-3"><strong>Notes:</strong> {{ triage.clinical_notes|default:"None"|linebreaksbr }}</p>
+            <p class="mt-3"><strong>Reason for priority:</strong> {{ triage.priority_justification|default:"Not recorded"|linebreaksbr }}</p>
+            <p><strong>Notes:</strong> {{ triage.clinical_notes|default:"None"|linebreaksbr }}</p>
             <small class="text-muted">
                 Assessed by {% firstof triage.assessed_by.get_full_name triage.assessed_by.username "Unknown staff member" %}
             </small>
@@ -58,6 +64,8 @@
 </div>
 
 {% include "laboratory/_visit_requests.html" %}
+
+{% include "pharmacy/_visit_prescriptions.html" %}
 
 {% if can_edit %}
     {% if consultation and consultation.doctor and consultation.doctor != request.user %}
@@ -89,6 +97,9 @@
                 </button>
                 <button type="submit" name="action" value="request_lab" class="btn btn-outline-primary">
                     Save Notes and Request Lab Test
+                </button>
+                <button type="submit" name="action" value="prescribe" class="btn btn-outline-primary">
+                    Save Notes and Prescribe
                 </button>
                 <button
                     type="submit"
@@ -140,6 +151,13 @@
                         Lab:
                         <a href="{% url 'laboratory:detail' lab.pk %}">{{ lab.test_name }}</a>
                         ({{ lab.get_status_display }})
+                    </div>
+                {% endfor %}
+                {% for prescription in previous.visit.prescriptions.all %}
+                    <div>
+                        Prescription:
+                        <a href="{% url 'pharmacy:detail' prescription.pk %}">{% for item in prescription.items.all %}{{ item.medicine }}{% if not forloop.last %}, {% endif %}{% endfor %}</a>
+                        ({{ prescription.get_status_display }})
                     </div>
                 {% endfor %}
             </li>

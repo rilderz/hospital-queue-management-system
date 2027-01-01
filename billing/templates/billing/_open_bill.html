@@ -1,0 +1,10 @@
+{% if visit.bill %}
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'billing:bill_detail' visit.bill.pk %}">Open Bill</a>
+{% elif can_charge %}
+    <form method="post" action="{% url 'billing:open_bill' visit.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-primary">Create Bill</button>
+    </form>
+{% else %}
+    <span class="text-muted">No bill yet</span>
+{% endif %}

@@ -1,0 +1,88 @@
+{% extends "clinical/base.html" %}
+{% load billing_format %}
+
+{% block title %}{{ bill.bill_number }} | Hospital Management System{% endblock %}
+
+{% block content %}
+
+{% include "billing/_nav.html" %}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-3">
+    <h2 class="mb-0">Bill {{ bill.bill_number }} <span class="badge {% if bill.status == 'PAID' %}bg-success{% elif bill.status == 'PARTIALLY_PAID' %}bg-warning text-dark{% else %}bg-danger{% endif %}">{{ bill.get_status_display }}</span></h2>
+    {% if can_charge %}
+        <div class="d-flex gap-2">
+            <a class="btn btn-outline-primary" href="{% url 'billing:add_charge' bill.pk %}">Add Service Charge</a>
+            {% if bill.balance > 0 %}<a class="btn btn-success" href="{% url 'billing:add_payment' bill.pk %}">Record Payment</a>{% endif %}
+        </div>
+    {% endif %}
+</div>
+
+{% include "billing/_bill_header.html" %}
+
+{% if uncharged_tests or uncharged_medicines %}
+    <div class="alert alert-warning">
+        <h5>Not Charged Yet</h5>
+        {% for test in uncharged_tests %}
+            <div class="d-flex justify-content-between align-items-center border-top py-2">
+                <span>Laboratory: <strong>{{ test.test_name }}</strong> ({{ test.request_number }}, {{ test.get_status_display }})</span>
+                {% if can_charge %}<a class="btn btn-sm btn-primary" href="{% url 'billing:charge_test' bill.pk test.pk %}">Charge Test</a>{% endif %}
+            </div>
+        {% endfor %}
+        {% for record, form in uncharged_medicines %}
+            <div class="d-flex justify-content-between align-items-center border-top py-2 flex-wrap gap-2">
+                <span>Medicine: <strong>{{ record.quantity }} x {{ record.item }}</strong>, dispensed {{ record.dispensed_at|date:"d M Y, H:i" }}</span>
+                {% if can_charge %}
+                    <form method="post" action="{% url 'billing:charge_medicine' bill.pk record.pk %}" class="d-flex gap-2" onsubmit="return confirm('Charge all {{ record.quantity }} units at the selected price? This cannot be removed afterwards.');">
+                        {% csrf_token %}
+                        <label class="visually-hidden" for="medicine_{{ record.pk }}">Price for {{ record.item }}</label>
+                        {{ form.medicine }}
+                        <button type="submit" class="btn btn-sm btn-primary text-nowrap">Charge Medicine</button>
+                    </form>
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+{% endif %}
+
+<h5>Charges</h5>
+<div class="table-responsive mb-4">
+    <table class="table align-middle">
+        <thead><tr><th>Description</th><th class="text-end">Quantity</th><th class="text-end">Unit Price</th><th class="text-end">Amount</th><th>Added</th></tr></thead>
+        <tbody>
+            {% for item in items %}
+                <tr>
+                    <td>{{ item.description }}</td>
+                    <td class="text-end">{{ item.quantity }}</td>
+                    <td class="text-end">{{ item.unit_price|kes }}</td>
+                    <td class="text-end">{{ item.amount|kes }}</td>
+                    <td>{{ item.added_at|date:"d M Y, H:i" }}<br><small class="text-muted">{% firstof item.added_by.get_full_name item.added_by.username "Unknown staff member" %}</small></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-3">No charges yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<h5>Payments</h5>
+<div class="table-responsive">
+    <table class="table align-middle">
+        <thead><tr><th>Receipt</th><th>Date</th><th>Method</th><th>Reference</th><th class="text-end">Amount</th><th>Cashier</th></tr></thead>
+        <tbody>
+            {% for payment in payments %}
+                <tr>
+                    <td><a href="{% url 'billing:receipt' payment.pk %}">{{ payment.receipt_number }}</a></td>
+                    <td>{{ payment.paid_at|date:"d M Y, H:i" }}</td>
+                    <td>{{ payment.get_method_display }}</td>
+                    <td>{{ payment.reference|default:"-" }}</td>
+                    <td class="text-end">{{ payment.amount|kes }}</td>
+                    <td>{% firstof payment.received_by.get_full_name payment.received_by.username "Unknown staff member" %}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-3">No payments yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}

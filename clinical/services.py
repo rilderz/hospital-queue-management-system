@@ -1,5 +1,7 @@
 from django.db import transaction
+from django.urls import reverse
 
+from emergency.models import EmergencyCase
 from queues.models import QueueTicket
 from queues.services import (
     complete_service,
@@ -18,6 +20,40 @@ CONSULTATION_FIELDS = [
     'treatment_plan',
     'follow_up',
 ]
+
+
+def is_under_doctor_care(visit, doctor):
+    """True while a doctor is treating the visit in OPD or Emergency."""
+
+    if EmergencyCase.objects.open().filter(visit=visit).exists():
+        return True
+
+    return QueueTicket.objects.filter(
+        visit=visit,
+        department__code='OPD',
+        department_id=doctor.assigned_department_id,
+        status=QueueTicket.Status.IN_SERVICE,
+    ).exists()
+
+
+def get_care_url(visit):
+    """Where the doctor returns to after requesting tests."""
+
+    case = EmergencyCase.objects.filter(visit=visit).first()
+
+    if case is not None:
+        return reverse('emergency:detail', args=[case.pk])
+
+    ticket = QueueTicket.objects.filter(
+        visit=visit,
+        department__code='OPD',
+        status=QueueTicket.Status.IN_SERVICE,
+    ).first()
+
+    if ticket is not None:
+        return reverse('clinical:consultation', args=[ticket.pk])
+
+    return reverse('patient_detail', args=[visit.patient_id])
 
 
 @transaction.atomic

@@ -3,6 +3,19 @@ from django import forms
 from .models import Consultation, TriageAssessment
 
 
+# Physically possible limits. They catch typing mistakes only and say
+# nothing about whether a reading is clinically normal.
+VITAL_SIGN_LIMITS = {
+    'temperature_c': (20, 46),
+    'systolic_bp': (0, 350),
+    'diastolic_bp': (0, 250),
+    'pulse_bpm': (0, 350),
+    'respiratory_rate': (0, 120),
+    'oxygen_saturation': (0, 100),
+    'weight_kg': (0.2, 650),
+}
+
+
 class TriageAssessmentForm(forms.ModelForm):
 
     priority_justification = forms.CharField(
@@ -32,6 +45,7 @@ class TriageAssessmentForm(forms.ModelForm):
             'oxygen_saturation',
             'weight_kg',
             'priority',
+            'priority_justification',
             'clinical_notes',
         ]
 
@@ -89,6 +103,14 @@ class TriageAssessmentForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
+
+        for name, (low, high) in VITAL_SIGN_LIMITS.items():
+            value = cleaned_data.get(name)
+
+            if value is not None and not low <= value <= high:
+                self.add_error(
+                    name, f'Enter a value between {low} and {high}.'
+                )
 
         systolic = cleaned_data.get('systolic_bp')
         diastolic = cleaned_data.get('diastolic_bp')

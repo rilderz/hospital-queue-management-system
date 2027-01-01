@@ -1,0 +1,48 @@
+{% extends "clinical/base.html" %}
+
+{% block title %}Visit {{ visit.visit_number }} | Hospital Management System{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <h2 class="mb-0">Visit {{ visit.visit_number }}</h2>
+    <div class="d-flex gap-2 d-print-none">
+        {% if show_clinical %}<a href="{% url 'patient_history' patient.pk %}" class="btn btn-outline-secondary">Full Patient History</a>{% endif %}
+        <a href="{% url 'patient_detail' patient.pk %}" class="btn btn-outline-secondary">Back to Patient Profile</a>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header"><h5 class="mb-0">Visit Information</h5></div>
+    <div class="card-body row">
+        <div class="col-md-4 mb-2"><strong>Visit Number</strong><br>{{ visit.visit_number }}</div>
+        <div class="col-md-4 mb-2"><strong>Registered</strong><br>{{ visit.visit_date|date:"d M Y, H:i" }}<br><span class="text-muted">by {% firstof visit.registered_by.get_full_name visit.registered_by.username "Unknown staff member" %}</span></div>
+        <div class="col-md-4 mb-2"><strong>Status</strong><br>{{ visit.get_status_display }}{% if visit.completed_at %} {{ visit.completed_at|date:"d M Y, H:i" }}{% endif %}</div>
+        <div class="col-12"><strong>Reason for Visit</strong><br>{{ visit.reason_for_visit|default:"Not provided"|linebreaksbr }}</div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header"><h5 class="mb-0">Patient Information</h5></div>
+    <div class="card-body row">
+        <div class="col-md-4 mb-2"><strong>Name</strong><br>{{ patient.first_name }} {{ patient.middle_name }} {{ patient.last_name }}</div>
+        <div class="col-md-4 mb-2"><strong>Patient Number</strong><br>{{ patient.patient_number }}</div>
+        <div class="col-md-4 mb-2"><strong>Date of Birth / Gender</strong><br>{{ patient.date_of_birth|date:"d M Y" }}, {{ patient.get_gender_display }}</div>
+        <div class="col-md-4 mb-2"><strong>Phone</strong><br>{{ patient.phone_number|default:"Not provided" }}</div>
+        <div class="col-md-4 mb-2"><strong>Emergency Contact</strong><br>{{ patient.emergency_contact_name|default:"Not provided" }} {{ patient.emergency_contact_phone }}</div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header"><h5 class="mb-0">Visit Records</h5></div>
+    <div class="card-body">
+        {% if not visit.queue_tickets.all %}<p class="text-muted">No queue tickets for this visit.</p>{% endif %}
+        {% include "patients/_visit_records.html" %}
+        {% if show_clinical %}
+            {% if not visit.clinical_assessment %}<p class="text-muted">No triage assessment recorded.</p>{% endif %}
+            {% if not visit.consultation %}<p class="text-muted">No consultation recorded.</p>{% endif %}
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "clinical/base.html" %}
+{% load billing_format %}
+
+{% block title %}Billing | Hospital Management System{% endblock %}
+
+{% block content %}
+
+{% include "billing/_nav.html" %}
+
+<h2 class="mb-3">Billing</h2>
+
+<form method="get" action="{% url 'billing:patient_search' %}" class="d-flex gap-2 mb-4">
+    <input type="search" name="q" class="form-control" placeholder="Patient name, patient number, visit number or bill number" aria-label="Find a patient" required>
+    <button type="submit" class="btn btn-primary text-nowrap">Find Patient</button>
+</form>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3"><a class="d-block border rounded p-3 text-decoration-none text-reset h-100" href="{% url 'billing:bill_list' %}"><div class="text-muted">Total Bills</div><div class="h4 mb-0">{{ totals.bill_count }}</div></a></div>
+    <div class="col-6 col-lg-3"><a class="d-block border rounded p-3 text-decoration-none text-reset h-100" href="{% url 'billing:bill_list' %}?status=UNPAID"><div class="text-muted">Unpaid Bills</div><div class="h4 mb-0">{{ totals.unpaid }}</div></a></div>
+    <div class="col-6 col-lg-3"><a class="d-block border rounded p-3 text-decoration-none text-reset h-100" href="{% url 'billing:bill_list' %}?status=PARTIALLY_PAID"><div class="text-muted">Partially Paid Bills</div><div class="h4 mb-0">{{ totals.partial }}</div></a></div>
+    <div class="col-6 col-lg-3"><a class="d-block border rounded p-3 text-decoration-none text-reset h-100" href="{% url 'billing:bill_list' %}?status=PAID"><div class="text-muted">Paid Bills</div><div class="h4 mb-0">{{ totals.paid }}</div></a></div>
+</div>
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="border rounded p-3"><div class="text-muted">Payments Received Today</div><div class="h5 mb-0">{{ received_today|kes }}</div></div></div>
+    <div class="col-md-4"><div class="border rounded p-3"><div class="text-muted">Total Payments Received</div><div class="h5 mb-0">{{ totals.received|kes }}</div></div></div>
+    <div class="col-md-4"><div class="border rounded p-3"><div class="text-muted">Outstanding Balances</div><div class="h5 mb-0">{{ totals.outstanding|kes }}</div></div></div>
+</div>
+
+<h5>Receipt Lookup</h5>
+<form method="get" action="{% url 'billing:payment_list' %}" class="d-flex gap-2 mb-4">
+    <input type="search" name="q" class="form-control" placeholder="Receipt number, e.g. RCT-1A2B3C4D5E" aria-label="Receipt number" required>
+    <button type="submit" class="btn btn-outline-primary text-nowrap">Find Receipt</button>
+</form>
+
+<h5>Waiting to Be Charged ({{ awaiting_count }})</h5>
+<p class="text-muted">Visits with laboratory tests or dispensed medicines that are not on a bill yet.{% if awaiting_count > 25 %} The oldest 25 are shown.{% endif %}</p>
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead><tr><th>Patient</th><th>Patient Number</th><th>Visit</th><th>Date</th><th>Action</th></tr></thead>
+        <tbody>
+            {% for visit in awaiting %}
+                <tr>
+                    <td>{{ visit.patient.first_name }} {{ visit.patient.last_name }}</td>
+                    <td>{{ visit.patient.patient_number }}</td>
+                    <td>{{ visit.visit_number }}</td>
+                    <td>{{ visit.visit_date|date:"d M Y" }}</td>
+                    <td>{% include "billing/_open_bill.html" %}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-3">Nothing is waiting to be charged.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}
