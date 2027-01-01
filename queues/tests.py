@@ -260,6 +260,8 @@ class QueueTests(QueueTestCase):
                 part.split('"')[0]
                 for part in home.content.decode().split('href="')[1:]
             } - {'/admin/'}:
+                if link.startswith('/static/'):
+                    continue
                 with self.subTest(user=user.username, link=link):
                     self.assertEqual(
                         self.client.get(link).status_code, 200)

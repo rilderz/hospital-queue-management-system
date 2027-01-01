@@ -1,0 +1,308 @@
+/* Top bar, account menu and menu links. Works with or without Bootstrap's CSS. */
+.app-nav,
+.app-nav *,
+.app-link {
+    box-sizing: border-box;
+}
+
+.app-nav {
+    position: relative;
+    z-index: 1030;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 64px;
+    padding: 8px 24px;
+    background: #123b5d;
+    color: white;
+    font-family: Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.35;
+    box-shadow: 0 2px 8px rgba(18, 59, 93, .2);
+}
+
+.app-icon {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.app-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    color: white;
+    font-size: 18px;
+    font-weight: bold;
+    text-decoration: none;
+    border-radius: 6px;
+}
+
+.app-brand:hover {
+    color: #cde7ff;
+}
+
+.app-brand-short {
+    display: none;
+}
+
+.app-logo,
+.app-avatar {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+}
+
+.app-logo {
+    background: white;
+    color: #176b9b;
+    border-radius: 9px;
+}
+
+.app-logo .app-icon {
+    width: 22px;
+    height: 22px;
+    stroke-width: 3;
+}
+
+.app-avatar {
+    background: rgba(255, 255, 255, .16);
+    border-radius: 50%;
+}
+
+/* Account button ------------------------------------------- */
+
+.app-account {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.app-account-button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 10px 5px 6px;
+    background: transparent;
+    color: white;
+    font: inherit;
+    text-align: left;
+    border: 1px solid rgba(255, 255, 255, .25);
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.app-account-button:hover,
+.app-account-button[aria-expanded="true"] {
+    background: rgba(255, 255, 255, .12);
+}
+
+.app-account-button > .app-icon {
+    transition: transform .15s;
+}
+
+.app-account-button[aria-expanded="true"] > .app-icon {
+    transform: rotate(180deg);
+}
+
+.app-who,
+.app-name,
+.app-role {
+    display: block;
+}
+
+.app-name {
+    max-width: 220px;
+    overflow: hidden;
+    font-weight: bold;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.app-role {
+    color: #cde0ef;
+    font-size: 13px;
+}
+
+/* Account menu --------------------------------------------- */
+
+.app-nav .app-menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    left: auto;
+    margin: 0;
+    width: 280px;
+    max-height: calc(100vh - 88px);
+    padding: 8px;
+    overflow-y: auto;
+    background: white;
+    color: #263238;
+    border: 1px solid #e1e8ef;
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(18, 59, 93, .2);
+}
+
+.app-nav .app-menu.show {
+    display: block;
+}
+
+.app-menu-who {
+    padding: 8px 12px 12px;
+    margin-bottom: 8px;
+    overflow-wrap: anywhere;
+    border-bottom: 1px solid #e1e8ef;
+}
+
+.app-menu-who strong,
+.app-menu-who span {
+    display: block;
+}
+
+.app-menu-who span {
+    color: #5b6b7b;
+    font-size: 13px;
+}
+
+.app-nav form {
+    padding-top: 8px;
+    margin: 8px 0 0;
+    border-top: 1px solid #e1e8ef;
+}
+
+/* Menu links, also used in the dashboard's side menu -------- */
+
+.app-link,
+.app-link.dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 12px;
+    background: transparent;
+    color: #405469;
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    text-decoration: none;
+    white-space: normal;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+.app-link:hover,
+.app-link:focus {
+    background: #f0f5fa;
+    color: #123b5d;
+}
+
+.app-link[aria-current] {
+    background: #e3effa;
+    color: #12587f;
+    font-weight: bold;
+}
+
+.app-link.app-logout {
+    color: #b02a37;
+}
+
+.app-link.app-logout:hover,
+.app-link.app-logout:focus {
+    background: #fdeeee;
+    color: #8f1f2b;
+}
+
+.app-link:focus-visible {
+    outline: 2px solid #176b9b;
+    outline-offset: -2px;
+}
+
+.app-brand:focus-visible,
+.app-account-button:focus-visible {
+    outline: 3px solid #93c5fd;
+    outline-offset: 2px;
+}
+
+@media (max-width: 767.98px) {
+    .app-nav {
+        padding: 8px 14px;
+    }
+
+    .app-brand {
+        font-size: 16px;
+    }
+
+    .app-brand-long {
+        display: none;
+    }
+
+    .app-brand-short {
+        display: inline;
+    }
+
+    .app-name {
+        max-width: 150px;
+    }
+}
+
+@media (max-width: 479.98px) {
+    /* The bar spans the screen, so the menu can too. */
+    .app-account {
+        position: static;
+    }
+
+    .app-nav .app-menu {
+        top: calc(100% + 6px);
+        right: 10px;
+        left: 10px;
+        width: auto;
+    }
+
+    .app-link,
+    .app-link.dropdown-item {
+        min-height: 46px;
+    }
+
+    .app-name {
+        max-width: 96px;
+    }
+
+    .app-role {
+        max-width: 96px;
+        overflow: hidden;
+        font-size: 12px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+@media (max-width: 374.98px) {
+    /* Only the logo fits. The link keeps its full spoken name. */
+    .app-brand-short {
+        display: none;
+    }
+}
+
+@media print {
+    .app-nav {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-account-button > .app-icon {
+        transition: none;
+    }
+}

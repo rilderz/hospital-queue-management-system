@@ -1,68 +1,61 @@
+{# The links a member of staff may use. Shown in the account menu and on the dashboard. #}
+{# The bar marks where the address starts, so /billing/patients/ is not taken for /patients/. #}
+{% with here="|"|add:request.path %}
+{% url 'staff_dashboard' as url %}
+{% include "accounts/_menu_link.html" with icon="dashboard" label="Dashboard" %}
 {% if request.user.role == 'ADMIN' or request.user.role == 'RECEPTIONIST' or request.user.role == 'NURSE' or request.user.role == 'DOCTOR' or request.user.role == 'QUEUE_MANAGER' %}
-    <a class="nav-link" href="{% url 'patient_list' %}">
-        Patient Records
-    </a>
+    {% url 'patient_list' as url %}
+    {% include "accounts/_menu_link.html" with icon="patients" label="Patient Records" %}
 {% endif %}
 
 {% if request.user.role == 'ADMIN' or request.user.assigned_department and request.user.role != 'CASHIER' and request.user.role != 'AUDITOR' %}
-    <a class="nav-link" href="{% url 'queues:dashboard' %}">
-        Queue Management
-    </a>
+    {% url 'queues:dashboard' as url %}
+    {% include "accounts/_menu_link.html" with icon="queue" label="Queue Management" %}
 {% endif %}
 
 {% if request.user.role == 'DOCTOR' and request.user.assigned_department.code == 'OPD' %}
-    <a class="nav-link" href="{% url 'clinical:consultation_dashboard' %}">
-        Consultations
-    </a>
+    {% url 'clinical:consultation_dashboard' as url %}
+    {% include "accounts/_menu_link.html" with icon="consultation" label="Consultations" %}
 {% elif request.user.assigned_department.code == 'TRIAGE' and request.user.role == 'NURSE' or request.user.assigned_department.code == 'TRIAGE' and request.user.role == 'DOCTOR' %}
-    <a class="nav-link" href="{% url 'clinical:triage_dashboard' %}">
-        Triage
-    </a>
+    {% url 'clinical:triage_dashboard' as url %}
+    {% include "accounts/_menu_link.html" with icon="triage" label="Triage" %}
 {% endif %}
 
 {% if request.user.role == 'NURSE' or request.user.role == 'DOCTOR' or request.user.role == 'ADMIN' %}
-    <a class="nav-link" href="{% url 'emergency:dashboard' %}">
-        Emergency
-    </a>
+    {% url 'emergency:dashboard' as url %}
+    {% include "accounts/_menu_link.html" with icon="emergency" label="Emergency" %}
 {% endif %}
 
 {% if request.user.role == 'DOCTOR' %}
-    <a class="nav-link" href="{% url 'laboratory:my_requests' %}">
-        Lab Results
-    </a>
+    {% url 'laboratory:my_requests' as url %}
+    {% include "accounts/_menu_link.html" with icon="laboratory" label="Lab Results" section="/laboratory/" %}
 {% elif request.user.role == 'LABORATORY' or request.user.role == 'ADMIN' %}
-    <a class="nav-link" href="{% url 'laboratory:dashboard' %}">
-        Laboratory
-    </a>
+    {% url 'laboratory:dashboard' as url %}
+    {% include "accounts/_menu_link.html" with icon="laboratory" label="Laboratory" %}
 {% endif %}
 
 {% if request.user.role == 'PHARMACIST' or request.user.role == 'ADMIN' %}
-    <a class="nav-link" href="{% url 'pharmacy:dashboard' %}">
-        Pharmacy
-    </a>
+    {% url 'pharmacy:dashboard' as url %}
+    {% include "accounts/_menu_link.html" with icon="pharmacy" label="Pharmacy" %}
 {% endif %}
 
 {% if request.user.role == 'CASHIER' or request.user.role == 'ADMIN' %}
-    <a class="nav-link" href="{% url 'billing:dashboard' %}">
-        Billing
-    </a>
+    {% url 'billing:dashboard' as url %}
+    {% include "accounts/_menu_link.html" with icon="billing" label="Billing" %}
 {% endif %}
 
 {% if request.user.role == 'ADMIN' or request.user.role == 'AUDITOR' %}
-    <a class="nav-link" href="{% url 'reports:index' %}">
-        Reports
-    </a>
-    <a class="nav-link" href="{% url 'reports:audit_trail' %}">
-        Audit Trail
-    </a>
+    {% url 'reports:index' as url %}
+    {% include "accounts/_menu_link.html" with icon="reports" label="Reports" apart="/reports/audit-trail/" %}
+    {% url 'reports:audit_trail' as url %}
+    {% include "accounts/_menu_link.html" with icon="trail" label="Audit Trail" %}
 {% endif %}
 
 {% if request.user.is_staff %}
-    <a class="nav-link" href="/admin/">
-        Administration
-    </a>
+    {% url 'admin:index' as url %}
+    {% include "accounts/_menu_link.html" with icon="administration" label="Administration" %}
 {% endif %}
 
-<a class="nav-link" href="{% url 'change_password' %}">
-    Change Password
-</a>
+{% url 'change_password' as url %}
+{% include "accounts/_menu_link.html" with icon="password" label="Change Password" %}
+{% endwith %}

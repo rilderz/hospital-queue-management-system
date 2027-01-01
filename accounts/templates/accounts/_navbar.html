@@ -1,0 +1,32 @@
+{# Top bar for every signed-in page. Needs css/navigation.css and Bootstrap's JavaScript. #}
+<nav class="app-nav" aria-label="Main">
+    <a class="app-brand" href="{% url 'staff_dashboard' %}" aria-label="Hospital Queue Management System, go to dashboard">
+        <span class="app-logo">{% include "accounts/_icon.html" with icon="hospital" %}</span>
+        <span class="app-brand-long">Hospital Queue Management System</span>
+        <span class="app-brand-short">Hospital Queue</span>
+    </a>
+    <div class="app-account dropdown">
+        <button type="button" class="app-account-button" id="account-button" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" aria-controls="account-menu">
+            <span class="app-avatar">{% include "accounts/_icon.html" with icon="user" %}</span>
+            <span class="app-who">
+                <span class="app-name">{% firstof request.user.get_full_name request.user.username %}</span>
+                <span class="app-role">{{ request.user.get_role_display }}</span>
+            </span>
+            {% include "accounts/_icon.html" with icon="chevron" %}
+        </button>
+        <div class="app-menu dropdown-menu" id="account-menu" aria-labelledby="account-button">
+            <div class="app-menu-who">
+                <strong>{% firstof request.user.get_full_name request.user.username %}</strong>
+                <span>{{ request.user.get_role_display }}, signed in as {{ request.user.username }}</span>
+            </div>
+            {% include "accounts/_menu.html" %}
+            <form method="post" action="{% url 'staff_logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="app-link app-logout dropdown-item">
+                    {% include "accounts/_icon.html" with icon="logout" %}
+                    Logout
+                </button>
+            </form>
+        </div>
+    </div>
+</nav>

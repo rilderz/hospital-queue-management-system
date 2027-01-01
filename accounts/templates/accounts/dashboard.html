@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -6,6 +6,7 @@
 
     <title>Staff Dashboard | Hospital Queue Management</title>
 
+    <link href="{% static 'css/navigation.css' %}" rel="stylesheet">
     <style>
         * {
             box-sizing: border-box;
@@ -16,37 +17,6 @@
             font-family: Arial, sans-serif;
             background: #f3f6fa;
             color: #263445;
-        }
-
-        .header {
-            background: #123b5d;
-            color: white;
-            padding: 18px 5%;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 15px;
-        }
-
-        .header h1 {
-            font-size: 20px;
-            margin: 0;
-        }
-
-        .header-right {
-            display: flex;
-            align-items: center;
-            gap: 15px;
-        }
-
-        .logout-button {
-            background: #dc3545;
-            color: white;
-            border: none;
-            padding: 10px 16px;
-            border-radius: 6px;
-            cursor: pointer;
         }
 
         .layout {
@@ -69,20 +39,8 @@
             margin: 10px 12px 18px;
         }
 
-        .sidebar a {
-            display: block;
-            padding: 13px 14px;
-            color: #405469;
-            text-decoration: none;
-            border-radius: 7px;
-            margin-bottom: 6px;
-            font-size: 14px;
-        }
-
-        .sidebar a:hover,
-        .sidebar a.active {
-            background: #e9f2fa;
-            color: #176b9b;
+        .sidebar .app-link {
+            margin-bottom: 4px;
         }
 
         .content {
@@ -276,18 +234,13 @@
                 flex-direction: column;
             }
 
+            /* The account menu in the top bar has the same links. */
             .sidebar {
-                width: 100%;
-                border-right: none;
-                border-bottom: 1px solid #e1e8ef;
+                display: none;
             }
 
             .content {
                 padding: 22px;
-            }
-
-            .header {
-                padding: 16px 20px;
             }
         }
     </style>
@@ -295,32 +248,16 @@
 
 <body>
 
-<header class="header">
-    <h1>Hospital Queue Management System</h1>
-
-    <div class="header-right">
-        <span>{{ user.username }}</span>
-
-        <form method="POST" action="/accounts/logout/">
-            {% csrf_token %}
-            <button class="logout-button" type="submit">
-                Logout
-            </button>
-        </form>
-    </div>
-</header>
+{% include "accounts/_navbar.html" %}
 
 <div class="layout">
 
     <aside class="sidebar">
         <h3>Navigation</h3>
 
-        <a href="/accounts/dashboard/" class="active">
-            Dashboard
-        </a>
-
         {% if user.role == 'ADMIN' or user.role == 'RECEPTIONIST' %}
-            <a href="{% url 'patient_register' %}">
+            <a class="app-link" href="{% url 'patient_register' %}">
+                {% include "accounts/_icon.html" with icon="triage" %}
                 Register Patient
             </a>
         {% endif %}
@@ -503,5 +440,6 @@
 
 </div>
 
+<script src="{% static 'vendor/bootstrap-5.3.3/bootstrap.bundle.min.js' %}"></script>
 </body>
 </html>

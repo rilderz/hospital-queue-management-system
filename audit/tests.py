@@ -226,15 +226,19 @@ class IntegrationTests(TestCase):
                 part.split('"')[0].replace('&amp;', '&')
                 for part in page.content.decode().split('href="')[1:]
             } - {'/admin/'}:
+                if link.startswith('/static/'):
+                    continue
                 with self.subTest(user=username, link=link):
                     response = self.client.get(link, follow=True)
                     self.assertEqual(response.status_code, 200)
                     # The shared menu must not lead to a refusal either.
-                    for inner in {
+                    menu = {
                         part.split('"')[0] for part in
                         response.content.decode().split(
-                            'class="nav-link" href="')[1:]
-                    }:
+                            'dropdown-item" href="')[1:]
+                    }
+                    self.assertIn(reverse('change_password'), menu)
+                    for inner in menu:
                         self.assertEqual(
                             self.client.get(inner, follow=True).status_code,
                             200, inner)
