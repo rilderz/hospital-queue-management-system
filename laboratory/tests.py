@@ -122,6 +122,16 @@ class LaboratoryTests(TestCase):
             with self.subTest(status=status), self.assertRaises(ValueError):
                 self.make_request()
 
+    def test_form_does_not_open_for_a_finished_visit(self):
+        page = reverse('laboratory:request_test', args=[self.visit.pk])
+        self.client.force_login(self.doctor)
+        self.assertEqual(self.client.get(page).status_code, 200)
+        QueueTicket.objects.update(status='COMPLETED')
+        response = self.client.get(page, follow=True)
+        self.assertRedirects(
+            response, reverse('patient_detail', args=[self.patient.pk]))
+        self.assertContains(response, 'only while the patient is in an OPD')
+
     def test_doctor_outside_opd_cannot_request_for_opd_patient(self):
         with self.assertRaises(ValueError):
             services.request_test(

@@ -2,9 +2,10 @@
 One menu link. Needs icon, label, url and here (see _menu.html).
 section: part of the site it stands for, if that is more than its url.
 apart: a page inside that section which has a link of its own.
+also: another section it stands for, for a role with no link to that one.
 {% endcomment %}
-{% with start=section|default:url %}{% with start="|"|add:start %}
-<a class="app-link dropdown-item" href="{{ url }}"{% if start in here and not apart or start in here and apart not in here %} aria-current="{% if url == request.path %}page{% else %}true{% endif %}"{% endif %}>
+{% firstof also "" as also %}{% with start=section|default:url %}{% with start="|"|add:start extra="|"|add:also %}
+<a class="app-link dropdown-item" href="{{ url }}"{% if start in here and not apart or start in here and apart not in here or also and extra in here %} aria-current="{% if url == request.path %}page{% else %}true{% endif %}"{% endif %}>
     {% include "accounts/_icon.html" %}
     {{ label }}
 </a>

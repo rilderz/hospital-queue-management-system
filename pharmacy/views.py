@@ -13,7 +13,7 @@ from audit.submissions import (
     get_version,
     save_if_current,
 )
-from clinical.services import get_care_url
+from clinical.services import get_care_url, is_under_doctor_care
 from emergency.models import EmergencyCase
 from patients.models import Visit
 from queues.cancellation import require_confirmation
@@ -87,6 +87,18 @@ def prescribe(request, visit_id):
     visit = get_object_or_404(
         Visit.objects.select_related('patient'), pk=visit_id
     )
+
+    # Say so before the doctor fills in a form that would be refused.
+    if request.method != 'POST' and not is_under_doctor_care(
+        visit, request.user,
+    ):
+        messages.error(
+            request,
+            "Medicines can be prescribed only while the patient is in an "
+            "OPD consultation or has an open emergency case.",
+        )
+        return redirect('patient_detail', pk=visit.patient_id)
+
     formset = PrescriptionItemFormSet(request.POST or None)
 
     if request.method == 'POST' and formset.is_valid():

@@ -233,6 +233,16 @@ class PharmacyTests(TestCase):
         with self.assertRaises(ValueError):
             self.prescribe()
 
+    def test_form_does_not_open_for_a_finished_visit(self):
+        page = reverse('pharmacy:prescribe', args=[self.visit.pk])
+        self.client.force_login(self.doctor)
+        self.assertEqual(self.client.get(page).status_code, 200)
+        QueueTicket.objects.update(status='COMPLETED')
+        response = self.client.get(page, follow=True)
+        self.assertRedirects(
+            response, reverse('patient_detail', args=[self.patient.pk]))
+        self.assertContains(response, 'only while the patient is in an OPD')
+
     def test_emergency_prescriptions_come_first(self):
         routine = self.prescribe()
         case = open_emergency_case(

@@ -4,7 +4,9 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from accounts.models import User
-from queues.models import Department
+from emergency.services import open_emergency_case
+from patients.models import Patient, Visit
+from queues.models import Department, QueueTicket
 
 LINK = re.compile(
     r'<a class="app-link dropdown-item" href="([^"]+)"'
@@ -82,6 +84,37 @@ class NavigationTests(TestCase):
                 self.assertEqual(
                     [(text, current) for _, current, text in self.menu(path)
                      if current], [(label, mark)])
+
+    def test_pages_without_a_link_of_their_own_are_marked(self):
+        patient = Patient.objects.create(
+            first_name='Jane', last_name='Doe', gender='F',
+            date_of_birth='1990-01-01')
+        visit = Visit.objects.create(patient=patient)
+        QueueTicket.objects.create(
+            visit=visit, department=Department.objects.get(code='OPD'),
+            status='IN_SERVICE')
+        emergency = open_emergency_case(
+            Patient.objects.create(
+                first_name='Paul', last_name='Doe', gender='M',
+                date_of_birth='1990-01-01').pk,
+            'Burn', self.staff['NURSE'])
+        other = User.objects.create_user(
+            'other', role='DOCTOR', assigned_department=None)
+
+        for user, page, pk, label in [
+            (self.staff['DOCTOR'], 'pharmacy:prescribe', visit.pk,
+             'Consultations'),
+            (other, 'pharmacy:prescribe', emergency.visit_id, 'Emergency'),
+            (self.staff['CASHIER'], 'pharmacy:price_list', None, 'Billing'),
+            (self.staff['ADMIN'], 'pharmacy:price_list', None, 'Pharmacy'),
+            (self.staff['RECEPTIONIST'], 'emergency:register', patient.pk,
+             'Patient Records'),
+        ]:
+            with self.subTest(user=user.username, page=page):
+                self.client.force_login(user)
+                links = self.menu(reverse(page, args=[pk] if pk else []))
+                self.assertEqual(
+                    [text for _, current, text in links if current], [label])
 
     def test_bar_names_the_member_of_staff(self):
         self.client.force_login(self.staff['NURSE'])

@@ -5,7 +5,8 @@
 {% include "accounts/_menu_link.html" with icon="dashboard" label="Dashboard" %}
 {% if request.user.role == 'ADMIN' or request.user.role == 'RECEPTIONIST' or request.user.role == 'NURSE' or request.user.role == 'DOCTOR' or request.user.role == 'QUEUE_MANAGER' %}
     {% url 'patient_list' as url %}
-    {% include "accounts/_menu_link.html" with icon="patients" label="Patient Records" %}
+    {% if request.user.role == 'RECEPTIONIST' %}{% url 'emergency:dashboard' as patients_also %}{% endif %}
+    {% include "accounts/_menu_link.html" with icon="patients" label="Patient Records" also=patients_also %}
 {% endif %}
 
 {% if request.user.role == 'ADMIN' or request.user.assigned_department and request.user.role != 'CASHIER' and request.user.role != 'AUDITOR' %}
@@ -15,7 +16,8 @@
 
 {% if request.user.role == 'DOCTOR' and request.user.assigned_department.code == 'OPD' %}
     {% url 'clinical:consultation_dashboard' as url %}
-    {% include "accounts/_menu_link.html" with icon="consultation" label="Consultations" %}
+    {% url 'pharmacy:dashboard' as consultations_also %}
+    {% include "accounts/_menu_link.html" with icon="consultation" label="Consultations" also=consultations_also %}
 {% elif request.user.assigned_department.code == 'TRIAGE' and request.user.role == 'NURSE' or request.user.assigned_department.code == 'TRIAGE' and request.user.role == 'DOCTOR' %}
     {% url 'clinical:triage_dashboard' as url %}
     {% include "accounts/_menu_link.html" with icon="triage" label="Triage" %}
@@ -23,7 +25,8 @@
 
 {% if request.user.role == 'NURSE' or request.user.role == 'DOCTOR' or request.user.role == 'ADMIN' %}
     {% url 'emergency:dashboard' as url %}
-    {% include "accounts/_menu_link.html" with icon="emergency" label="Emergency" %}
+    {% if request.user.role == 'DOCTOR' and request.user.assigned_department.code != 'OPD' %}{% url 'pharmacy:dashboard' as emergency_also %}{% endif %}
+    {% include "accounts/_menu_link.html" with icon="emergency" label="Emergency" also=emergency_also %}
 {% endif %}
 
 {% if request.user.role == 'DOCTOR' %}
@@ -41,7 +44,8 @@
 
 {% if request.user.role == 'CASHIER' or request.user.role == 'ADMIN' %}
     {% url 'billing:dashboard' as url %}
-    {% include "accounts/_menu_link.html" with icon="billing" label="Billing" %}
+    {% if request.user.role == 'CASHIER' %}{% url 'pharmacy:dashboard' as billing_also %}{% endif %}
+    {% include "accounts/_menu_link.html" with icon="billing" label="Billing" also=billing_also %}
 {% endif %}
 
 {% if request.user.role == 'ADMIN' or request.user.role == 'AUDITOR' %}
