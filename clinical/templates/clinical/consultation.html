@@ -76,8 +76,25 @@
         </div>
     {% endif %}
 
+    {% if newer_notes %}
+        <div class="card border-warning mb-4">
+            <div class="card-header"><h5 class="mb-0">Notes already saved by {% firstof newer_notes.doctor.get_full_name newer_notes.doctor.username "another doctor" %}</h5></div>
+            <div class="card-body">
+                <p>Your own text is still in the form below and has not been saved. Saving now replaces these notes, so copy across anything that should be kept.</p>
+                <p class="mb-0">
+                    <strong>History:</strong> {{ newer_notes.history|default:"Not recorded"|linebreaksbr }}<br>
+                    <strong>Examination:</strong> {{ newer_notes.examination|default:"Not recorded"|linebreaksbr }}<br>
+                    <strong>Diagnosis:</strong> {{ newer_notes.diagnosis|default:"Not recorded"|linebreaksbr }}<br>
+                    <strong>Treatment plan:</strong> {{ newer_notes.treatment_plan|default:"Not recorded"|linebreaksbr }}<br>
+                    <strong>Follow-up:</strong> {{ newer_notes.follow_up|default:"Not recorded"|linebreaksbr }}
+                </p>
+            </div>
+        </div>
+    {% endif %}
+
     <form method="post" class="card mb-4">
         {% csrf_token %}
+        <input type="hidden" name="seen_version" value="{{ seen_version }}">
         <div class="card-header"><h5 class="mb-0">Consultation Notes</h5></div>
         <div class="card-body">
             {{ form.non_field_errors }}

@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from audit.submissions import RepeatedSubmission
 from patients.models import Patient
 from queues.cancellation import require_confirmation
 from queues.models import QueueTicket
@@ -148,6 +149,10 @@ def apply_action(request, case_id, operation, success, **bound_forms):
     try:
         operation()
 
+    except RepeatedSubmission as error:
+        messages.warning(request, str(error))
+        return redirect('emergency:detail', case_id=case_id)
+
     except (ValueError, PermissionError) as error:
         messages.error(request, str(error))
         # Re-render so text the clinician typed is not lost.
@@ -205,6 +210,7 @@ def add_note(request, case_id):
         case_id,
         lambda: services.add_case_note(
             case_id, form.cleaned_data['note'], request.user,
+            submission_key=request.POST.get('submission_key'),
         ),
         "Clinical note added.",
         note_form=form,

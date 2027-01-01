@@ -8,6 +8,7 @@ from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from audit.submissions import claim_submission
 from queues.cancellation import REASON_MAX_LENGTH, require_confirmation
 from queues.models import Department, QueueEvent, QueueTicket
 from queues.services import create_queue_ticket
@@ -68,7 +69,16 @@ def register_patient(request):
         form = PatientRegistrationForm(request.POST)
 
         if form.is_valid():
-            patient = form.save()
+            try:
+                with transaction.atomic():
+                    claim_submission(
+                        request.POST.get('submission_key'), request.user
+                    )
+                    patient = form.save()
+
+            except ValueError as error:
+                messages.warning(request, str(error))
+                return redirect('patient_list')
 
             messages.success(
                 request,

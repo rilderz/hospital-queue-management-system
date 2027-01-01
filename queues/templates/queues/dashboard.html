@@ -1,4 +1,4 @@
-{% load queue_delays %}<!DOCTYPE html>
+{% load queue_delays submissions %}<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -410,6 +410,7 @@
                     onsubmit="return confirm('Are you sure you want to undo the latest priority change in this department?');"
                 >
                     {% csrf_token %}
+                    <input type="hidden" name="seen_action" value="{{ latest_undo_action.pk|default_if_none:'' }}">
 
                     <input
                         type="hidden"
@@ -457,6 +458,7 @@
                                 class="priority-form"
                             >
                                 {% csrf_token %}
+                                <input type="hidden" name="seen_priority" value="{{ ticket.priority }}">
 
                                 <input
                                     type="hidden"
@@ -522,6 +524,7 @@
             {% if waiting_tickets and can_call_next %}
                 <form method="POST" action="{% url 'queues:call_next' %}">
                     {% csrf_token %}
+                    {% submission_key %}
 
                     <input
                         type="hidden"

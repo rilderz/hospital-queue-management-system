@@ -41,6 +41,7 @@
                                 <a class="btn btn-sm btn-outline-primary" href="{% url 'billing:service_edit' service.pk %}">Edit</a>
                                 <form method="post" action="{% url 'billing:service_toggle' service.pk %}">
                                     {% csrf_token %}
+                                    <input type="hidden" name="activate" value="{% if service.is_active %}no{% else %}yes{% endif %}">
                                     <button type="submit" class="btn btn-sm btn-outline-secondary">{% if service.is_active %}Deactivate{% else %}Activate{% endif %}</button>
                                 </form>
                             </div>

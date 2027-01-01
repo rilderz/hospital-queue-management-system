@@ -6,18 +6,20 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from audit.submissions import RepeatedSubmission, get_version
 from queues.models import Department, QueueTicket
 from queues.services import (
     NoWaitingTickets,
     call_next_ticket,
     change_ticket_priority,
+    require_seen_priority,
     complete_service,
     start_service,
 )
 
 from .forms import ConsultationForm, TriageAssessmentForm
 from .models import Consultation, TriageAssessment
-from .services import save_consultation
+from .services import NewerNotes, save_consultation
 
 def require_triage_access(user):
     """Allow only active nurses and doctors assigned to Triage."""
@@ -209,6 +211,12 @@ def triage_assessment(request, ticket_id):
                                 "This assessment has already been completed."
                             )
 
+                        # Not the priority this page was opened with:
+                        # ask the nurse to look at it again.
+                        require_seen_priority(
+                            locked_ticket, request.POST.get('seen_priority')
+                        )
+
                         new_priority = form.cleaned_data['priority']
 
                         if locked_ticket.priority != new_priority:
@@ -356,6 +364,7 @@ def consultation_call_next(request):
         ticket = call_next_ticket(
             department_id=request.user.assigned_department_id,
             actor=request.user,
+            submission_key=request.POST.get('submission_key'),
         )
         messages.success(
             request,
@@ -364,6 +373,9 @@ def consultation_call_next(request):
 
     except NoWaitingTickets:
         messages.warning(request, "There are no waiting patients.")
+
+    except RepeatedSubmission as error:
+        messages.warning(request, str(error))
 
     except (ValueError, PermissionError) as error:
         messages.error(request, str(error))
@@ -417,6 +429,8 @@ def consultation(request, ticket_id):
         .first()
     )
     form = None
+    newer_notes = None
+    seen_version = request.POST.get('seen_version', get_version(record))
 
     if request.method == 'POST':
         action = request.POST.get('action')
@@ -433,7 +447,13 @@ def consultation(request, ticket_id):
                     actor=request.user,
                     data=form.cleaned_data,
                     complete=completing,
+                    seen_version=request.POST.get('seen_version'),
                 )
+
+            except NewerNotes as error:
+                messages.error(request, str(error))
+                newer_notes = error.consultation
+                seen_version = get_version(newer_notes)
 
             except (ValueError, PermissionError) as error:
                 messages.error(request, str(error))
@@ -472,6 +492,8 @@ def consultation(request, ticket_id):
         {
             'form': form,
             'can_edit': can_edit,
+            'newer_notes': newer_notes,
+            'seen_version': seen_version,
             'ticket': ticket,
             'visit': visit,
             'patient': visit.patient,

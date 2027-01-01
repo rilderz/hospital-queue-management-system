@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
 
+from audit.submissions import claim_submission
 from patients.models import Visit
 
 from .cancellation import clean_reason, require_cancellable
@@ -231,13 +232,15 @@ def create_queue_ticket(visit_id, department_id, actor=None):
 # ============================================================
 
 @transaction.atomic
-def call_next_ticket(department_id, actor=None):
+def call_next_ticket(department_id, actor=None, submission_key=None):
 
     require_role(
         actor,
         ['RECEPTIONIST', 'QUEUE_MANAGER', 'DOCTOR'],
         'call the next patient',
     )
+
+    claim_submission(submission_key, actor)
 
     department = (
         Department.objects
@@ -728,7 +731,14 @@ def change_ticket_priority(
     new_priority,
     actor=None,
     justification=None,
+    seen_priority=None,
 ):
+    """
+    Change a Triage ticket's priority and record why.
+
+    seen_priority is what the page showed. The change is refused if a
+    colleague has altered the priority since.
+    """
 
     require_role(
         actor,
@@ -785,6 +795,8 @@ def change_ticket_priority(
     if previous_priority == new_priority:
         return ticket
 
+    require_seen_priority(ticket, seen_priority)
+
     ticket.priority = new_priority
     ticket.priority_set_by = actor
 
@@ -816,12 +828,35 @@ def change_ticket_priority(
 
 
 
+def require_seen_priority(ticket, seen_priority):
+    """Refuse to replace a priority the member of staff has not seen."""
+
+    if seen_priority not in (None, '', str(ticket.priority)):
+        raise ValueError(
+            f"This patient's priority was changed to "
+            f"{ticket.get_priority_display()} after you opened the page. "
+            f"Check it and try again."
+        )
+
+
 # ============================================================
 # 7. LIFO ADMINISTRATIVE UNDO
 # ============================================================
 
+def get_undoable_actions(department):
+    """Priority changes that can still be undone, latest first."""
+
+    return QueueUndoAction.objects.filter(
+        department=department,
+        undone_at__isnull=True,
+        original_event__ticket__status=QueueTicket.Status.WAITING,
+    ).order_by('-created_at', '-id')
+
+
 @transaction.atomic
-def undo_latest_priority_change(department_id, actor=None):
+def undo_latest_priority_change(
+    department_id, actor=None, seen_action=None,
+):
     """
     Undo the latest priority change in a department.
 
@@ -834,6 +869,9 @@ def undo_latest_priority_change(department_id, actor=None):
     patient is called, their priority change is settled: it can no
     longer be undone, and it does not block other patients' changes.
     Original audit events are preserved.
+
+    seen_action is the latest change when the page was opened. Without
+    it, two people undoing together would undo two different changes.
     """
 
     require_role(
@@ -860,13 +898,7 @@ def undo_latest_priority_change(department_id, actor=None):
     # 2. Find the latest un-undone action.
     # The department lock serializes normal queue service operations.
     latest_action_reference = (
-        QueueUndoAction.objects
-        .filter(
-            department=department,
-            undone_at__isnull=True,
-            original_event__ticket__status=QueueTicket.Status.WAITING,
-        )
-        .order_by('-created_at', '-id')
+        get_undoable_actions(department)
         .values('pk', 'original_event__ticket_id')
         .first()
     )
@@ -874,6 +906,12 @@ def undo_latest_priority_change(department_id, actor=None):
     if latest_action_reference is None:
         raise ValueError(
             "There are no priority changes available to undo."
+        )
+
+    if seen_action not in (None, str(latest_action_reference['pk'])):
+        raise ValueError(
+            "The latest priority change is not the one shown when you "
+            "opened this page. Check the queue and try again."
         )
 
     # 3. Lock the affected ticket after locking the department.

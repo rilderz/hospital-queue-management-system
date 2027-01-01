@@ -134,6 +134,14 @@ class PrescriptionItem(models.Model):
 
     class Meta:
         ordering = ['id']
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    quantity_dispensed__lte=models.F('quantity_prescribed'),
+                ),
+                name='not_dispensed_beyond_prescription',
+            ),
+        ]
 
     @property
     def quantity_remaining(self):

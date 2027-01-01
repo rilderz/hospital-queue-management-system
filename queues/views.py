@@ -5,6 +5,8 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
+from audit.submissions import RepeatedSubmission
+
 from .cancellation import require_confirmation
 from .models import Department, QueueTicket
 from .services import (
@@ -16,6 +18,7 @@ from .services import (
     start_service,
     complete_service,
     change_ticket_priority,
+    get_undoable_actions,
     undo_latest_priority_change,
 )
 
@@ -157,6 +160,10 @@ def queue_dashboard(request):
             'in_service_tickets': in_service_tickets,
             'can_change_priority': can_change_priority,
             'can_undo_priority': can_undo_priority,
+            'latest_undo_action': (
+                get_undoable_actions(department).first()
+                if can_undo_priority else None
+            ),
             'can_call_next': can_call_next,
             'can_cancel': user_role in CANCEL_ROLES,
             'can_cancel_in_service': user_role in CANCEL_IN_SERVICE_ROLES,
@@ -180,6 +187,7 @@ def call_next(request):
         ticket = call_next_ticket(
             department_id=department_id,
             actor=request.user,
+            submission_key=request.POST.get('submission_key'),
         )
 
         messages.success(
@@ -192,6 +200,9 @@ def call_next(request):
             request,
             'There are no waiting patients in this department.',
         )
+
+    except RepeatedSubmission as error:
+        messages.warning(request, str(error))
 
     except (PermissionError, ValueError) as error:
         messages.error(request, str(error))
@@ -288,6 +299,7 @@ def change_priority(request, ticket_id):
             new_priority=new_priority,
             actor=request.user,
             justification=justification,
+            seen_priority=request.POST.get('seen_priority'),
         )
 
         messages.success(
@@ -319,6 +331,7 @@ def undo_priority(request):
         ticket = undo_latest_priority_change(
             department_id=department_id,
             actor=request.user,
+            seen_action=request.POST.get('seen_action'),
         )
 
         messages.success(

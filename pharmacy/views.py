@@ -1,11 +1,17 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from audit.submissions import (
+    RepeatedSubmission,
+    get_version,
+    save_if_current,
+)
 from clinical.services import get_care_url
 from emergency.models import EmergencyCase
 from patients.models import Visit
@@ -91,7 +97,12 @@ def prescribe(request, visit_id):
                     for form in formset if form.has_changed()
                 ],
                 actor=request.user,
+                submission_key=request.POST.get('submission_key'),
             )
+
+        except RepeatedSubmission as error:
+            messages.warning(request, str(error))
+            return redirect(get_care_url(visit))
 
         except (ValueError, PermissionError) as error:
             messages.error(request, str(error))
@@ -151,6 +162,7 @@ def detail(request, prescription_id):
                     form.cleaned_data['note'],
                     request.user,
                     form.get_medicines(),
+                    form.get_seen_dispensed(),
                 )
 
             except (ValueError, PermissionError) as error:
@@ -244,21 +256,28 @@ def price_list(request):
 
 
 @login_required
+@transaction.atomic
 def price_edit(request, medicine_id=None):
     """Add a medicine price, or edit one. Past charges keep theirs."""
 
     require_pharmacy_role(request.user, ['ADMIN'])
 
     medicine = (
-        get_object_or_404(MedicinePrice, pk=medicine_id)
+        get_object_or_404(
+            MedicinePrice.objects.select_for_update(), pk=medicine_id
+        )
         if medicine_id else None
     )
+    seen_version = request.POST.get('seen_version')
+    opened_version = get_version(medicine)
     form = MedicinePriceForm(request.POST or None, instance=medicine)
 
-    if request.method == 'POST' and form.is_valid():
-        saved = form.save()
-        messages.success(request, f"{saved} saved.")
-        return redirect('pharmacy:price_list')
+    if request.method == 'POST':
+        saved = save_if_current(form, seen_version)
+
+        if saved:
+            messages.success(request, f"{saved} saved.")
+            return redirect('pharmacy:price_list')
 
     return render(
         request,
@@ -269,5 +288,8 @@ def price_edit(request, medicine_id=None):
                 'Edit Medicine Price' if medicine else 'Add Medicine Price'
             ),
             'back_url': 'pharmacy:price_list',
+            'seen_version': (
+                opened_version if seen_version is None else seen_version
+            ),
         },
     )

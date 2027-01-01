@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
 
+from audit.submissions import claim_submission
 from clinical.services import is_under_doctor_care
 from patients.models import Visit
 from queues.cancellation import clean_reason, require_cancellable
@@ -10,7 +11,10 @@ from .models import LabRequest
 
 
 @transaction.atomic
-def request_test(visit_id, test_name, clinical_reason='', actor=None):
+def request_test(
+    visit_id, test_name, clinical_reason='', actor=None,
+    submission_key=None,
+):
 
     require_role(
         actor, ['DOCTOR'], 'request laboratory investigations'
@@ -18,6 +22,8 @@ def request_test(visit_id, test_name, clinical_reason='', actor=None):
 
     if not isinstance(test_name, str) or not test_name.strip():
         raise ValueError("Enter the investigation required.")
+
+    claim_submission(submission_key, actor)
 
     # Closing a visit takes this same lock, so a request cannot slip in
     # while the visit is being completed.

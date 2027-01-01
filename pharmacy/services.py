@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
 
+from audit.submissions import claim_submission
 from billing.services import charge_dispensing
 from clinical.services import is_under_doctor_care
 from patients.models import Visit
@@ -16,7 +17,7 @@ from .models import (
 
 
 @transaction.atomic
-def create_prescription(visit_id, items, actor=None):
+def create_prescription(visit_id, items, actor=None, submission_key=None):
     """
     Prescribe one or more medicines for the visit being treated.
 
@@ -28,6 +29,8 @@ def create_prescription(visit_id, items, actor=None):
 
     if not items:
         raise ValueError("Add at least one medicine.")
+
+    claim_submission(submission_key, actor)
 
     # Closing a visit takes this same lock, so a prescription cannot
     # slip in while the visit is being completed.
@@ -93,6 +96,7 @@ def match_medicine(item):
 @transaction.atomic
 def dispense(
     prescription_id, quantities, note='', actor=None, medicines=None,
+    seen_dispensed=None,
 ):
     """
     Record medicines handed over.
@@ -101,6 +105,8 @@ def dispense(
     medicines optionally maps them to the MedicinePrice supplied, or to
     None when it is not on the price list. Unmapped items are matched
     by name. Each hand-over is charged to the visit's bill.
+    seen_dispensed maps them to the amount already given when the page
+    was opened, so one page cannot hand over the same medicine twice.
     Allowed after the visit closes, because patients normally collect
     their medicines after seeing the doctor.
     """
@@ -134,6 +140,15 @@ def dispense(
         if item is None:
             raise ValueError(
                 "That medicine is not on this prescription."
+            )
+
+        seen = (seen_dispensed or {}).get(item_id)
+
+        if seen is not None and seen != item.quantity_dispensed:
+            raise ValueError(
+                f"{item.medicine} has been given to this patient since "
+                f"you opened the page. Nothing was recorded this time. "
+                f"Check the dispensing history."
             )
 
         if quantity < 0 or quantity > item.quantity_remaining:

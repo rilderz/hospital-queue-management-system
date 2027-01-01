@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 
@@ -176,13 +177,12 @@ class ConsultationWorkflowTests(TestCase):
             services.complete_service(ticket.pk, self.opd_nurse)
         self.assert_still_open(ticket)
 
-    def test_active_ticket_elsewhere_blocks_closure(self):
+    def test_visit_cannot_hold_two_active_tickets(self):
         ticket = self.in_service_ticket()
-        QueueTicket.objects.create(visit=ticket.visit, department=self.triage)
-        self.client.force_login(self.doctor)
-        response = self.post_consultation(ticket, 'complete')
-        self.assertContains(response, 'active ticket in another queue')
-        self.assertFalse(Consultation.objects.exists())
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            QueueTicket.objects.create(
+                visit=ticket.visit, department=self.triage
+            )
         self.assert_still_open(ticket)
 
     def test_failure_while_closing_rolls_everything_back(self):

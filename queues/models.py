@@ -105,6 +105,15 @@ class QueueTicket(models.Model):
                 name='queue_dispatch_idx',
             ),
         ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['visit'],
+                condition=models.Q(
+                    status__in=['WAITING', 'CALLED', 'IN_SERVICE'],
+                ),
+                name='one_active_ticket_per_visit',
+            ),
+        ]
 
     def __str__(self):
         return f"{self.ticket_number} - {self.department.name}"

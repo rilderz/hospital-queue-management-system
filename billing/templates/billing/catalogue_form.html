@@ -11,6 +11,7 @@
 
 <form method="post">
     {% csrf_token %}
+    <input type="hidden" name="seen_version" value="{{ seen_version }}">
     {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
     {% for field in form %}
         <div class="mb-3">

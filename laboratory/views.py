@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from audit.submissions import RepeatedSubmission
 from clinical.services import get_care_url
 from emergency.models import EmergencyCase
 from patients.models import Visit
@@ -97,8 +98,13 @@ def request_test(request, visit_id):
             lab_request = services.request_test(
                 visit_id=visit.pk,
                 actor=request.user,
+                submission_key=request.POST.get('submission_key'),
                 **form.cleaned_data,
             )
+
+        except RepeatedSubmission as error:
+            messages.warning(request, str(error))
+            return redirect('laboratory:request_test', visit_id=visit.pk)
 
         except (ValueError, PermissionError) as error:
             messages.error(request, str(error))

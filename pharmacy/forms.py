@@ -78,6 +78,12 @@ class DispenseForm(forms.Form):
                 max_value=item.quantity_remaining,
                 widget=forms.NumberInput(attrs={'class': 'form-control'}),
             )
+            # What this page showed as already given.
+            self.fields[f'seen_{item.pk}'] = forms.IntegerField(
+                required=False,
+                initial=item.quantity_dispensed,
+                widget=forms.HiddenInput,
+            )
             self.fields[f'medicine_{item.pk}'] = forms.ModelChoiceField(
                 label=f'Price list entry for {item}',
                 queryset=MedicinePrice.objects.filter(is_active=True),
@@ -115,6 +121,12 @@ class DispenseForm(forms.Form):
     def get_quantities(self):
         return {
             item.pk: self.cleaned_data.get(f'quantity_{item.pk}') or 0
+            for item in self.items
+        }
+
+    def get_seen_dispensed(self):
+        return {
+            item.pk: self.cleaned_data.get(f'seen_{item.pk}')
             for item in self.items
         }
 

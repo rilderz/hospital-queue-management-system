@@ -47,6 +47,7 @@
 {% if can_dispense %}
     <form method="post" class="card mb-4" onsubmit="return confirm('Record these quantities as given to the patient? This cannot be changed afterwards.');">
         {% csrf_token %}
+        {% for field in form.hidden_fields %}{{ field }}{% endfor %}
         <div class="card-header"><h5 class="mb-0">Dispense Now</h5></div>
         <div class="card-body">
             {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}

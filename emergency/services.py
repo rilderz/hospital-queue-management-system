@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
 
+from audit.submissions import claim_submission
 from patients.models import Patient, Visit
 from queues.models import Department, QueueEvent, QueueTicket
 from queues.services import require_role
@@ -251,10 +252,11 @@ def change_case_status(case_id, new_status, actor=None):
 
 
 @transaction.atomic
-def add_case_note(case_id, note, actor=None):
+def add_case_note(case_id, note, actor=None, submission_key=None):
 
     require_role(actor, CLINICAL_ROLES, 'record emergency notes')
     note = require_text(note, "The clinical note is empty.")
+    claim_submission(submission_key, actor)
     case = get_locked_open_case(case_id)
 
     return record_event(

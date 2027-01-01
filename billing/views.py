@@ -3,11 +3,13 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from audit.submissions import get_version, save_if_current
 from laboratory.models import LabRequest
 from patients.models import Patient, Visit
 from pharmacy.services import match_medicine
@@ -174,24 +176,31 @@ def service_list(request):
 
 
 @login_required
+@transaction.atomic
 def service_edit(request, service_id=None):
     """Add a service, or edit one. Existing charges keep their price."""
 
     require_billing_role(request.user, ['ADMIN'])
 
     service = (
-        get_object_or_404(ServicePrice, pk=service_id)
+        get_object_or_404(
+            ServicePrice.objects.select_for_update(), pk=service_id
+        )
         if service_id else None
     )
+    seen_version = request.POST.get('seen_version')
+    opened_version = get_version(service)
     form = ServicePriceForm(
         request.POST if request.method == 'POST' else None,
         instance=service,
     )
 
-    if request.method == 'POST' and form.is_valid():
-        saved = form.save()
-        messages.success(request, f"{saved} saved.")
-        return redirect('billing:service_list')
+    if request.method == 'POST':
+        saved = save_if_current(form, seen_version)
+
+        if saved:
+            messages.success(request, f"{saved} saved.")
+            return redirect('billing:service_list')
 
     return render(
         request,
@@ -202,6 +211,9 @@ def service_edit(request, service_id=None):
                 'Edit Service Price' if service else 'Add Service Price'
             ),
             'back_url': 'billing:service_list',
+            'seen_version': (
+                opened_version if seen_version is None else seen_version
+            ),
         },
     )
 
@@ -214,7 +226,13 @@ def service_toggle(request, service_id):
     require_billing_role(request.user, ['ADMIN'])
 
     service = get_object_or_404(ServicePrice, pk=service_id)
-    service.is_active = not service.is_active
+
+    # The button says which state it sets, so two administrators pressing
+    # "Deactivate" cannot switch the service back on.
+    wanted = request.POST.get('activate')
+    service.is_active = (
+        wanted == 'yes' if wanted in ('yes', 'no') else not service.is_active
+    )
     service.save(update_fields=['is_active', 'updated_at'])
     messages.success(
         request,

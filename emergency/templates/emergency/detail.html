@@ -1,4 +1,5 @@
 {% extends "clinical/base.html" %}
+{% load submissions %}
 
 {% block title %}{{ case.case_number }} | Hospital Management System{% endblock %}
 
@@ -97,6 +98,7 @@
 
     <form method="post" action="{% url 'emergency:add_note' case.pk %}" class="mb-4">
         {% csrf_token %}
+        {% submission_key %}
         <h5>Add Clinical Note</h5>
         {{ note_form.note }}
         {% for error in note_form.note.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}

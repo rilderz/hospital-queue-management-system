@@ -1,5 +1,5 @@
 {% extends "clinical/base.html" %}
-{% load queue_delays %}
+{% load queue_delays submissions %}
 
 {% block title %}Consultations | Hospital Management System{% endblock %}
 
@@ -15,6 +15,7 @@
 
     <form method="post" action="{% url 'clinical:consultation_call_next' %}">
         {% csrf_token %}
+        {% submission_key %}
         <button type="submit" class="btn btn-primary" {% if not waiting_count %}disabled{% endif %}>
             Call Next Patient
         </button>
