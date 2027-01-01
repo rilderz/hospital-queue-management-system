@@ -2,6 +2,7 @@
 import uuid
 
 from django.db import models
+from django.utils import timezone
 
 
 class Patient(models.Model):
@@ -57,8 +58,6 @@ class Patient(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.patient_number:
-            from django.utils import timezone
-
             year = timezone.now().year
             self.patient_number = (
                 f"PAT-{year}-{uuid.uuid4().hex[:8].upper()}"
@@ -117,8 +116,6 @@ class Visit(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.visit_number:
-            from django.utils import timezone
-
             year = timezone.now().year
             self.visit_number = (
                 f"VIS-{year}-{uuid.uuid4().hex[:8].upper()}"

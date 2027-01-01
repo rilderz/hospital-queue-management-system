@@ -1,7 +1,9 @@
+from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
+from django.utils import timezone
 
 from laboratory.models import LabRequest
 from patients.models import Visit
@@ -19,6 +21,11 @@ CHARGEABLE_LAB_STATUSES = [
     LabRequest.Status.IN_PROGRESS,
     LabRequest.Status.COMPLETED,
 ]
+
+
+# How long a consultation without a charge stays on the cashier's list.
+# Free consultations drop off it by themselves.
+CONSULTATION_REMINDER_DAYS = 30
 
 
 class DuplicateSubmission(ValueError):
@@ -296,6 +303,28 @@ def get_visits_awaiting_charges():
         | Q(Exists(get_uncharged_medicines().filter(
             item__prescription__visit=OuterRef('pk'),
         )))
+    )
+
+
+def get_uncharged_consultations():
+    """Visits a doctor recently completed without a consultation charge."""
+
+    category = ServicePrice.Category.CONSULTATION
+
+    if not ServicePrice.objects.filter(
+        category=category, is_active=True,
+    ).exists():
+        return Visit.objects.none()
+
+    return Visit.objects.filter(
+        ~Exists(BillItem.objects.filter(
+            bill__visit=OuterRef('pk'), service__category=category,
+        )),
+        status=Visit.Status.COMPLETED,
+        consultation__isnull=False,
+        completed_at__gte=(
+            timezone.now() - timedelta(days=CONSULTATION_REMINDER_DAYS)
+        ),
     )
 
 

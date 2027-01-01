@@ -1,244 +1,54 @@
+{% extends "clinical/base.html" %}
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Patients | Hospital Queue Management</title>
+{% block title %}Patients | Hospital Management System{% endblock %}
 
-    <style>
-        * { box-sizing: border-box; }
+{% block content %}
 
-        body {
-            margin: 0;
-            font-family: Arial, sans-serif;
-            background: #f3f6fa;
-            color: #263445;
-        }
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <h2 class="mb-0">Patient Records</h2>
+    {% if can_register %}
+        <a class="btn btn-primary" href="{% url 'patient_register' %}">Register Patient</a>
+    {% endif %}
+</div>
 
-        header {
-            background: #123b5d;
-            color: white;
-            padding: 20px 7%;
-        }
+<form method="get" class="d-flex gap-2 mb-4">
+    <input type="search" name="q" value="{{ search_query }}" class="form-control" placeholder="Search by patient number, name or phone" aria-label="Search patients">
+    <button type="submit" class="btn btn-primary">Search</button>
+</form>
 
-        header h1 { margin: 0; font-size: 22px; }
-
-        main {
-            max-width: 1150px;
-            margin: 35px auto;
-            padding: 0 20px;
-        }
-
-        .topbar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 15px;
-            flex-wrap: wrap;
-            margin-bottom: 22px;
-        }
-
-        .topbar h2 { color: #123b5d; }
-
-        .button {
-            display: inline-block;
-            background: #176b9b;
-            color: white;
-            text-decoration: none;
-            padding: 11px 16px;
-            border-radius: 6px;
-        }
-
-        .search {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 20px;
-        }
-
-        .search input {
-            flex: 1;
-            padding: 12px;
-            border: 1px solid #cbd5df;
-            border-radius: 6px;
-            min-width: 0;
-        }
-
-        .search button {
-            background: #123b5d;
-            color: white;
-            border: none;
-            padding: 0 20px;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-
-        .table-container {
-            background: white;
-            border-radius: 9px;
-            overflow-x: auto;
-            box-shadow: 0 3px 15px rgba(0,0,0,.05);
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            min-width: 650px;
-        }
-
-        th, td {
-            padding: 15px;
-            text-align: left;
-            border-bottom: 1px solid #e8edf2;
-            font-size: 14px;
-        }
-
-        th {
-            background: #edf3f8;
-            color: #315a78;
-        }
-
-        td a {
-            color: #176b9b;
-            text-decoration: none;
-            font-weight: bold;
-        }
-
-        .empty {
-            text-align: center;
-            padding: 35px;
-            color: #687789;
-        }
-
-        .pagination {
-            display: flex;
-            justify-content: center;
-            gap: 18px;
-            margin: 25px 0;
-        }
-
-        .pagination a {
-            color: #176b9b;
-            text-decoration: none;
-        }
-    </style>
-</head>
-
-<body>
-
-<header>
-    <h1>Hospital Queue Management System</h1>
-    <div style="display: flex; justify-content: flex-end;
-    align-items: center; margin-bottom: 20px;">
-        <span style="margin-right: 15px;">
-            Logged in as:
-            <strong>{{ request.user.username}}</strong>
-            ({{ request.user.get_role_display}})
-        </span>
-        <form method = "POST" action="{% url 'staff_logout' %}">
-            {% csrf_token %}
-            <button type="submit" style="
-                background: #dc3545;
-                color: white;
-                border: none;
-                padding: 10px 18px;
-                border-radius: 6px;
-                cursor: pointer;
-            ">
-                Logout
-            </button>
-        </form>
-    </div>
-</header>
-
-<main>
-
-    <div class="topbar">
-        <h2>Patient Records</h2>
-
-        <div>
-            <a class="button" href="{% url 'staff_dashboard' %}">
-                Dashboard
-            </a>
-            {% if can_register %}
-                <a class="button" href="{% url 'patient_register' %}">
-                    + Register Patient
-                </a>
-            {% endif %}
-        </div>
-    </div>
-
-    <form method="GET" class="search">
-        <input
-            type="search"
-            name="q"
-            value="{{ search_query }}"
-            placeholder="Search by patient number, name or phone"
-        >
-        <button type="submit">Search</button>
-    </form>
-
-    <div class="table-container">
-        <table>
-            <thead>
-                <tr>
-                    <th>Patient Number</th>
-                    <th>Full Name</th>
-                    <th>Gender</th>
-                    <th>Phone Number</th>
-                    <th>Registration Date</th>
-                    <th>Action</th>
-                </tr>
-            </thead>
-
-            <tbody>
-                {% for patient in page_obj %}
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Patient Number</th>
+                <th>Full Name</th>
+                <th>Gender</th>
+                <th>Phone Number</th>
+                <th>Registration Date</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for patient in page_obj %}
                 <tr>
                     <td>{{ patient.patient_number }}</td>
-                    <td>
-                        {{ patient.first_name }}
-                        {{ patient.middle_name }}
-                        {{ patient.last_name }}
-                    </td>
+                    <td>{{ patient.first_name }} {{ patient.middle_name }} {{ patient.last_name }}</td>
                     <td>{{ patient.get_gender_display }}</td>
                     <td>{{ patient.phone_number|default:"Not provided" }}</td>
                     <td>{{ patient.created_at|date:"d M Y" }}</td>
-                    <td>
-                        <a href="{% url 'patient_detail' patient.pk %}">
-                            View
-                        </a>
-                    </td>
+                    <td><a href="{% url 'patient_detail' patient.pk %}">View</a></td>
                 </tr>
-                {% empty %}
+            {% empty %}
                 <tr>
-                    <td colspan="6" class="empty">
-                        No patient records found.
+                    <td colspan="6" class="text-center text-muted py-4">
+                        {% if search_query %}No patient matches "{{ search_query }}".{% else %}No patients are registered yet.{% endif %}
                     </td>
                 </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
 
-    <div class="pagination">
-        {% if page_obj.has_previous %}
-            <a href="?q={{ search_query|urlencode }}&page={{ page_obj.previous_page_number }}">
-                Previous
-            </a>
-        {% endif %}
+{% include "billing/_pages.html" with page=page_obj %}
 
-        <span>
-            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
-        </span>
-
-        {% if page_obj.has_next %}
-            <a href="?q={{ search_query|urlencode }}&page={{ page_obj.next_page_number }}">
-                Next
-            </a>
-        {% endif %}
-    </div>
-
-</main>
-
-</body>
-</html>
+{% endblock %}

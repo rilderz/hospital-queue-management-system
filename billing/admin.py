@@ -1,10 +1,12 @@
 from django.contrib import admin
 
+from audit.admin import RecordedPriceAdmin
+
 from .models import Bill, BillItem, Payment, ServicePrice
 
 
 @admin.register(ServicePrice)
-class ServicePriceAdmin(admin.ModelAdmin):
+class ServicePriceAdmin(RecordedPriceAdmin):
     list_display = ('code', 'name', 'category', 'unit_price', 'is_active')
     list_filter = ('category', 'is_active')
     search_fields = ('code', 'name')

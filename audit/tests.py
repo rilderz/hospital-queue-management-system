@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from accounts.models import User
 from billing import services as billing
-from billing.models import Payment, ServicePrice
+from billing.models import ServicePrice
 from clinical.models import Consultation, TriageAssessment
 from emergency.models import EmergencyCase, EmergencyCaseEvent
 from laboratory.models import LabRequest

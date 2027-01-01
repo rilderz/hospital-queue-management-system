@@ -6,8 +6,10 @@ from .models import EmergencyCase
 from .services import CLINICAL_ROLES
 
 
-def textarea():
-    return forms.Textarea(attrs={'class': 'form-control', 'rows': 3})
+def textarea(**attrs):
+    return forms.Textarea(
+        attrs={'class': 'form-control', 'rows': 3, **attrs}
+    )
 
 
 class EmergencyRegistrationForm(forms.Form):
@@ -24,12 +26,17 @@ class AssignClinicianForm(forms.Form):
             is_active=True,
             role__in=CLINICAL_ROLES,
         ).order_by('username'),
-        widget=forms.Select(attrs={'class': 'form-select'}),
+        widget=forms.Select(attrs={
+            'class': 'form-select', 'aria-label': 'Assigned Clinician',
+        }),
     )
 
 
 class CaseNoteForm(forms.Form):
-    note = forms.CharField(label='Clinical Note', widget=textarea())
+    note = forms.CharField(
+        label='Clinical Note',
+        widget=textarea(**{'aria-label': 'Clinical Note'}),
+    )
 
 
 class CloseCaseForm(forms.Form):

@@ -1,7 +1,7 @@
 from django import forms
 
 from .models import MedicinePrice, PrescriptionItem
-from .services import match_medicine
+from .services import MAX_QUANTITY, match_medicine
 
 
 class PrescriptionItemForm(forms.ModelForm):
@@ -25,8 +25,19 @@ class PrescriptionItemForm(forms.ModelForm):
             'quantity_prescribed': forms.NumberInput(attrs={
                 'class': 'form-control',
                 'min': 1,
+                'max': MAX_QUANTITY,
             }),
         }
+
+    def clean_quantity_prescribed(self):
+        quantity = self.cleaned_data['quantity_prescribed']
+
+        if quantity > MAX_QUANTITY:
+            raise forms.ValidationError(
+                f'Enter {MAX_QUANTITY:,} or fewer.'
+            )
+
+        return quantity
 
 
 # Unused rows are ignored; the first must be filled in.

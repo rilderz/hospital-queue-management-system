@@ -11,6 +11,8 @@ from decimal import Decimal
 
 from django.db.models import (
     Avg,
+    Case,
+    CharField,
     Count,
     DurationField,
     ExpressionWrapper,
@@ -18,6 +20,8 @@ from django.db.models import (
     Max,
     Q,
     Sum,
+    Value,
+    When,
 )
 from django.db.models.functions import Lower, TruncDate, TruncMonth
 from django.utils import timezone
@@ -151,6 +155,17 @@ def export(value):
     return value
 
 
+def worded(field, choices):
+    """The label of a stored code, for listings read from the database."""
+
+    return Case(
+        *[When(**{field: value}, then=Value(label))
+          for value, label in choices],
+        default=F(field),
+        output_field=CharField(),
+    )
+
+
 def by_choice(queryset, field, choices):
     """Count rows for every choice, including those with none."""
 
@@ -229,7 +244,7 @@ def patient_report(period):
              'Completed'],
             visits.order_by('-visit_date', 'pk').values_list(
                 'patient__patient_number', 'visit_number', 'visit_date',
-                'status', 'completed_at',
+                worded('status', Visit.Status.choices), 'completed_at',
             ),
         ),
     ]
@@ -291,7 +306,9 @@ def visit_report(period):
                 period.filter('closed_at'),
             ).values_list(
                 'closed_at', 'visit__visit_number', 'closed_by__username',
-                'previous_status', 'new_status', 'reason',
+                worded('previous_status', Visit.Status.choices),
+                worded('new_status', Visit.Status.choices),
+                'reason',
             ),
             'Listed by the date of closing, not the date of the visit.',
         ),

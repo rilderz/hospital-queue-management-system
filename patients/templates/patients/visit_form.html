@@ -1,137 +1,40 @@
+{% extends "clinical/base.html" %}
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Register Outpatient Visit</title>
+{% block title %}Register Outpatient Visit | Hospital Management System{% endblock %}
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
+{% block content %}
 
-        body {
-            margin: 0;
-            padding: 30px 16px;
-            font-family: Arial, sans-serif;
-            background: #f4f6f9;
-            color: #263445;
-        }
+<h2>Register Outpatient Visit</h2>
+<p>
+    <strong>{{ patient.first_name }} {{ patient.last_name }}</strong>
+    <span class="text-muted">{{ patient.patient_number }}</span>
+</p>
 
-        .container {
-            max-width: 650px;
-            margin: 30px auto;
-            padding: 30px;
-            background: white;
-            border-radius: 10px;
-            box-shadow: 0 3px 15px rgba(0,0,0,0.07);
-        }
+<form method="post">
+    {% csrf_token %}
 
-        h1 {
-            margin-top: 0;
-            font-size: 25px;
-        }
+    {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
 
-        .patient-info {
-            background: #eef4ff;
-            padding: 15px;
-            border-radius: 7px;
-            margin: 20px 0;
-            line-height: 1.7;
-        }
-
-        label {
-            display: block;
-            margin: 18px 0 8px;
-            font-weight: bold;
-        }
-
-        textarea {
-            width: 100%;
-            padding: 12px;
-            border: 1px solid #ccd3dd;
-            border-radius: 6px;
-            font-size: 15px;
-            font-family: inherit;
-            min-height: 120px;
-            resize: vertical;
-        }
-
-        button {
-            margin-top: 22px;
-            padding: 12px 20px;
-            background: #1769aa;
-            color: white;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 15px;
-        }
-
-        button:hover {
-            background: #10538a;
-        }
-
-        .back-link {
-            display: inline-block;
-            margin-top: 20px;
-            color: #1769aa;
-            text-decoration: none;
-        }
-
-        .errorlist {
-            color: #c62828;
-        }
-    </style>
-</head>
-
-<body>
-    <div class="container">
-
-        <h1>Register Outpatient Visit</h1>
-
-    {% if messages %}
-        {% for message in messages %}
-            <div role="status" style="padding: 12px 16px; margin-bottom: 16px; border-radius: 6px; {% if message.tags == 'error' %}background: #fee2e2; color: #991b1b;{% else %}background: #dcfce7; color: #166534;{% endif %}">
-                {{ message }}
-            </div>
-        {% endfor %}
+    {% if unfinished %}
+        <div class="alert alert-warning">
+            <p><strong>This patient has an unfinished visit.</strong> An administrator can close it from the visit page.</p>
+            <ul>
+                {% for visit in unfinished %}
+                    <li><a href="{% url 'visit_detail' patient.pk visit.pk %}">{{ visit.visit_number }}</a> from {{ visit.visit_date|date:"d M Y, H:i" }}</li>
+                {% endfor %}
+            </ul>
+            <label><input type="checkbox" name="confirm_new" value="yes" required> The patient needs another visit today.</label>
+        </div>
     {% endif %}
 
-        <p>Register a new hospital visit for this patient.</p>
-
-        <div class="patient-info">
-            <strong>Patient:</strong>
-            {{ patient.first_name }} {{ patient.last_name }}
-            <br>
-
-            <strong>Patient Number:</strong>
-            {{ patient.patient_number }}
-        </div>
-
-        <form method="POST">
-            {% csrf_token %}
-
-            {{ form.non_field_errors }}
-
-            <label for="{{ form.reason_for_visit.id_for_label }}">
-                Reason for Visit
-            </label>
-
-            {{ form.reason_for_visit }}
-            {{ form.reason_for_visit.errors }}
-
-            <button type="submit">
-                Register Visit and Generate Triage Ticket
-            </button>
-        </form>
-
-        <a class="back-link"
-           href="{% url 'patient_detail' patient.pk %}">
-            ← Back to Patient Record
-        </a>
-
+    <div class="mb-3">
+        <label class="form-label" for="{{ form.reason_for_visit.id_for_label }}">Reason for Visit</label>
+        {{ form.reason_for_visit }}
+        {% for error in form.reason_for_visit.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
     </div>
-</body>
-</html>
+
+    <button type="submit" class="btn btn-primary">Register Visit and Generate Triage Ticket</button>
+    <a class="btn btn-outline-secondary" href="{% url 'patient_detail' patient.pk %}">Back to Patient Record</a>
+</form>
+
+{% endblock %}

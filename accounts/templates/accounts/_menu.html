@@ -1,0 +1,68 @@
+{% if request.user.role == 'ADMIN' or request.user.role == 'RECEPTIONIST' or request.user.role == 'NURSE' or request.user.role == 'DOCTOR' or request.user.role == 'QUEUE_MANAGER' %}
+    <a class="nav-link" href="{% url 'patient_list' %}">
+        Patient Records
+    </a>
+{% endif %}
+
+{% if request.user.role == 'ADMIN' or request.user.assigned_department and request.user.role != 'CASHIER' and request.user.role != 'AUDITOR' %}
+    <a class="nav-link" href="{% url 'queues:dashboard' %}">
+        Queue Management
+    </a>
+{% endif %}
+
+{% if request.user.role == 'DOCTOR' and request.user.assigned_department.code == 'OPD' %}
+    <a class="nav-link" href="{% url 'clinical:consultation_dashboard' %}">
+        Consultations
+    </a>
+{% elif request.user.assigned_department.code == 'TRIAGE' and request.user.role == 'NURSE' or request.user.assigned_department.code == 'TRIAGE' and request.user.role == 'DOCTOR' %}
+    <a class="nav-link" href="{% url 'clinical:triage_dashboard' %}">
+        Triage
+    </a>
+{% endif %}
+
+{% if request.user.role == 'NURSE' or request.user.role == 'DOCTOR' or request.user.role == 'ADMIN' %}
+    <a class="nav-link" href="{% url 'emergency:dashboard' %}">
+        Emergency
+    </a>
+{% endif %}
+
+{% if request.user.role == 'DOCTOR' %}
+    <a class="nav-link" href="{% url 'laboratory:my_requests' %}">
+        Lab Results
+    </a>
+{% elif request.user.role == 'LABORATORY' or request.user.role == 'ADMIN' %}
+    <a class="nav-link" href="{% url 'laboratory:dashboard' %}">
+        Laboratory
+    </a>
+{% endif %}
+
+{% if request.user.role == 'PHARMACIST' or request.user.role == 'ADMIN' %}
+    <a class="nav-link" href="{% url 'pharmacy:dashboard' %}">
+        Pharmacy
+    </a>
+{% endif %}
+
+{% if request.user.role == 'CASHIER' or request.user.role == 'ADMIN' %}
+    <a class="nav-link" href="{% url 'billing:dashboard' %}">
+        Billing
+    </a>
+{% endif %}
+
+{% if request.user.role == 'ADMIN' or request.user.role == 'AUDITOR' %}
+    <a class="nav-link" href="{% url 'reports:index' %}">
+        Reports
+    </a>
+    <a class="nav-link" href="{% url 'reports:audit_trail' %}">
+        Audit Trail
+    </a>
+{% endif %}
+
+{% if request.user.is_staff %}
+    <a class="nav-link" href="/admin/">
+        Administration
+    </a>
+{% endif %}
+
+<a class="nav-link" href="{% url 'change_password' %}">
+    Change Password
+</a>

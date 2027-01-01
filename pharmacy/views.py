@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from audit.activity import record_price
 from audit.submissions import (
     RepeatedSubmission,
     get_version,
@@ -276,6 +277,7 @@ def price_edit(request, medicine_id=None):
         saved = save_if_current(form, seen_version)
 
         if saved:
+            record_price(form, request.user, medicine is None, request)
             messages.success(request, f"{saved} saved.")
             return redirect('pharmacy:price_list')
 

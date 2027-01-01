@@ -105,7 +105,7 @@
                 <div class="row">
 
                     <div class="col-md-4 mb-3">
-                        <label class="form-label">Temperature (°C)</label>
+                        <label class="form-label" for="{{ form.temperature_c.id_for_label }}">Temperature (°C)</label>
                         {{ form.temperature_c }}
                         {% for error in form.temperature_c.errors %}
                             <div class="text-danger small">{{ error }}</div>
@@ -113,7 +113,7 @@
                     </div>
 
                     <div class="col-md-4 mb-3">
-                        <label class="form-label">Systolic BP (mmHg)</label>
+                        <label class="form-label" for="{{ form.systolic_bp.id_for_label }}">Systolic BP (mmHg)</label>
                         {{ form.systolic_bp }}
                         {% for error in form.systolic_bp.errors %}
                             <div class="text-danger small">{{ error }}</div>
@@ -121,7 +121,7 @@
                     </div>
 
                     <div class="col-md-4 mb-3">
-                        <label class="form-label">Diastolic BP (mmHg)</label>
+                        <label class="form-label" for="{{ form.diastolic_bp.id_for_label }}">Diastolic BP (mmHg)</label>
                         {{ form.diastolic_bp }}
                         {% for error in form.diastolic_bp.errors %}
                             <div class="text-danger small">{{ error }}</div>
@@ -129,7 +129,7 @@
                     </div>
 
                     <div class="col-md-4 mb-3">
-                        <label class="form-label">Pulse (bpm)</label>
+                        <label class="form-label" for="{{ form.pulse_bpm.id_for_label }}">Pulse (bpm)</label>
                         {{ form.pulse_bpm }}
                         {% for error in form.pulse_bpm.errors %}
                             <div class="text-danger small">{{ error }}</div>
@@ -137,7 +137,7 @@
                     </div>
 
                     <div class="col-md-4 mb-3">
-                        <label class="form-label">Respiratory Rate</label>
+                        <label class="form-label" for="{{ form.respiratory_rate.id_for_label }}">Respiratory Rate</label>
                         {{ form.respiratory_rate }}
                         {% for error in form.respiratory_rate.errors %}
                             <div class="text-danger small">{{ error }}</div>
@@ -145,7 +145,7 @@
                     </div>
 
                     <div class="col-md-4 mb-3">
-                        <label class="form-label">Oxygen Saturation (%)</label>
+                        <label class="form-label" for="{{ form.oxygen_saturation.id_for_label }}">Oxygen Saturation (%)</label>
                         {{ form.oxygen_saturation }}
                         {% for error in form.oxygen_saturation.errors %}
                             <div class="text-danger small">{{ error }}</div>
@@ -153,7 +153,7 @@
                     </div>
 
                     <div class="col-md-4 mb-3">
-                        <label class="form-label">Weight (kg)</label>
+                        <label class="form-label" for="{{ form.weight_kg.id_for_label }}">Weight (kg)</label>
                         {{ form.weight_kg }}
                         {% for error in form.weight_kg.errors %}
                             <div class="text-danger small">{{ error }}</div>
@@ -171,7 +171,7 @@
 
             <div class="card-body">
                 <div class="mb-3">
-                    <label class="form-label">Assigned Priority</label>
+                    <label class="form-label" for="{{ form.priority.id_for_label }}">Assigned Priority</label>
                     {{ form.priority }}
                     {% for error in form.priority.errors %}
                         <div class="text-danger small">{{ error }}</div>
@@ -179,7 +179,7 @@
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">
+                    <label class="form-label" for="{{ form.priority_justification.id_for_label }}">
                         Clinical Justification
                     </label>
                     {{ form.priority_justification }}
@@ -198,7 +198,7 @@
 
         <div class="card shadow-sm mb-4">
             <div class="card-header">
-                <h5 class="mb-0">Clinical Notes</h5>
+                <h5 class="mb-0"><label for="{{ form.clinical_notes.id_for_label }}">Clinical Notes</label></h5>
             </div>
 
             <div class="card-body">

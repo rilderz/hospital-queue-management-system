@@ -1,6 +1,8 @@
 
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
+
+from audit.admin import RecordedAdmin
 
 from .forms import AdminLoginForm
 from .models import User
@@ -10,7 +12,7 @@ admin.site.login_form = AdminLoginForm
 
 
 @admin.register(User)
-class CustomUserAdmin(UserAdmin):
+class CustomUserAdmin(RecordedAdmin, UserAdmin):
     list_display = (
         'username',
         'email',
@@ -59,6 +61,19 @@ class CustomUserAdmin(UserAdmin):
             ),
         }),
     )
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+
+        if (
+            obj.role in User.DEPARTMENT_ROLES
+            and obj.assigned_department is None
+        ):
+            messages.warning(
+                request,
+                f"{obj.username} has no assigned department, so cannot "
+                f"work in any queue.",
+            )
 
     # Deleting an account would erase its name from clinical and queue
     # history. Untick "Active" instead.

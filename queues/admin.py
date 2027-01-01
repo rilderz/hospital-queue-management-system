@@ -1,5 +1,7 @@
 from django.contrib import admin
 
+from audit.admin import RecordedAdmin
+
 from .models import (
     Department,
     QueueTicket,
@@ -9,11 +11,19 @@ from .models import (
 
 
 @admin.register(Department)
-class DepartmentAdmin(admin.ModelAdmin):
+class DepartmentAdmin(RecordedAdmin):
     list_display = ('name', 'code', 'is_active', 'created_at')
     search_fields = ('name', 'code')
     list_filter = ('is_active',)
     ordering = ('name',)
+
+    # Patients are routed by code, so a code never changes once created.
+    def get_readonly_fields(self, request, obj=None):
+        return ('code',) if obj else ()
+
+    # Deleting would unassign staff. Untick "Is active" instead.
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(QueueTicket)

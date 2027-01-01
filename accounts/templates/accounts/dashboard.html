@@ -320,77 +320,19 @@
         </a>
 
         {% if user.role == 'ADMIN' or user.role == 'RECEPTIONIST' %}
-            <a href="{% url 'patient_list' %}">
-                Patient Records
-            </a>
-
             <a href="{% url 'patient_register' %}">
                 Register Patient
             </a>
-        {% elif user.role == 'NURSE' or user.role == 'DOCTOR' or user.role == 'QUEUE_MANAGER' %}
-            <a href="{% url 'patient_list' %}">
-                Patient Records
-            </a>
         {% endif %}
 
-        {% if user.role == 'ADMIN' or user.assigned_department and user.role != 'CASHIER' and user.role != 'AUDITOR' %}
-            <a href="{% url 'queues:dashboard' %}">
-                Queue Management
-            </a>
-        {% endif %}
-
-        {% if user.role == 'DOCTOR' and user.assigned_department.code == 'OPD' %}
-            <a href="{% url 'clinical:consultation_dashboard' %}">
-                Consultations
-            </a>
-        {% elif user.assigned_department.code == 'TRIAGE' and user.role == 'NURSE' or user.assigned_department.code == 'TRIAGE' and user.role == 'DOCTOR' %}
-            <a href="/clinical/triage/">
-                Triage Services
-            </a>
-        {% endif %}
-
-        {% if user.role == 'NURSE' or user.role == 'DOCTOR' or user.role == 'ADMIN' %}
-            <a href="{% url 'emergency:dashboard' %}">
-                Emergency
-            </a>
-        {% endif %}
-
-        {% if user.role == 'DOCTOR' %}
-            <a href="{% url 'laboratory:my_requests' %}">
-                Lab Results
-            </a>
-        {% elif user.role == 'ADMIN' or user.role == 'LABORATORY' %}
-            <a href="{% url 'laboratory:dashboard' %}">
-                Laboratory
-            </a>
-        {% endif %}
-
-        {% if user.role == 'ADMIN' or user.role == 'PHARMACIST' %}
-            <a href="{% url 'pharmacy:dashboard' %}">
-                Pharmacy
-            </a>
-        {% endif %}
-
-        {% if user.role == 'ADMIN' or user.role == 'CASHIER' %}
-            <a href="{% url 'billing:dashboard' %}">
-                Billing
-            </a>
-        {% endif %}
-
-        {% if user.role == 'ADMIN' or user.role == 'AUDITOR' %}
-            <a href="{% url 'reports:index' %}">
-                Reports
-            </a>
-        {% endif %}
-
-        {% if user.is_staff %}
-            <a href="/admin/">
-                Administration
-            </a>
-        {% endif %}
+        {% include "accounts/_menu.html" %}
     </aside>
 
     <main class="content">
+
+        {% for message in messages %}
+            <div role="status" class="role-card">{{ message }}</div>
+        {% endfor %}
 
         <div class="welcome">
             <h2>Welcome, {{ user.first_name|default:user.username }}</h2>

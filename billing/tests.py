@@ -527,6 +527,9 @@ class BillingTests(TestCase):
                 page = waiting.pop()
                 if page in seen or not page.startswith('/'):
                     continue
+                # The test client does not serve style sheets.
+                if page.startswith('/static/'):
+                    continue
                 seen.add(page)
                 response = self.client.get(page, follow=True)
                 with self.subTest(user=user.username, page=page):

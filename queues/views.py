@@ -25,7 +25,7 @@ from .services import (
 
 def queue_redirect(department_id):
     """Return to the selected department queue."""
-    if department_id:
+    if department_id and department_id.isdecimal():
         return redirect(f'/queues/?department={department_id}')
 
     return redirect('queues:dashboard')
@@ -177,9 +177,9 @@ def queue_dashboard(request):
 @login_required
 @require_POST
 def call_next(request):
-    department_id = request.POST.get('department_id')
+    department_id = request.POST.get('department_id', '')
 
-    if not department_id:
+    if not department_id.isdecimal():
         messages.error(request, 'Please select a department.')
         return queue_redirect(None)
 
@@ -321,9 +321,9 @@ def change_priority(request, ticket_id):
 def undo_priority(request):
     """Undo the latest eligible priority change using LIFO."""
 
-    department_id = request.POST.get('department_id')
+    department_id = request.POST.get('department_id', '')
 
-    if not department_id:
+    if not department_id.isdecimal():
         messages.error(request, 'Please select a department.')
         return queue_redirect(None)
 

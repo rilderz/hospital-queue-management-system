@@ -186,6 +186,22 @@ class QueueTests(QueueTestCase):
         self.assertNotContains(
             response, reverse('queues:complete_service', args=[ticket.pk]))
 
+    def test_triage_page_shows_each_message_once(self):
+        self.client.force_login(self.nurse)
+        self.client.post(reverse('queues:call_next'), {
+            'department_id': self.triage.pk})
+        response = self.client.get(reverse('clinical:triage_dashboard'))
+        self.assertContains(
+            response, 'not authorized to call the next patient', count=1)
+
+    def test_triage_form_labels_name_their_fields(self):
+        ticket = self.ticket('IN_SERVICE')
+        self.client.force_login(self.nurse)
+        response = self.client.get(
+            reverse('clinical:triage_assessment', args=[ticket.pk]))
+        for field in response.context['form'].visible_fields():
+            self.assertContains(response, f'for="{field.id_for_label}"')
+
     def test_undo_skips_patients_who_have_moved_on(self):
         waiting = self.ticket()
         services.change_ticket_priority(waiting.pk, 1, self.nurse, 'Pain')

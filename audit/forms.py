@@ -1,7 +1,15 @@
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django import forms
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.utils import timezone
+
+
+# Dates beyond these are typing mistakes, and some cannot be calculated.
+DATE_LIMITS = [
+    MinValueValidator(date(2000, 1, 1)),
+    MaxValueValidator(date(2100, 12, 31)),
+]
 
 
 class PeriodForm(forms.Form):
@@ -21,6 +29,7 @@ class PeriodForm(forms.Form):
     )
     start = forms.DateField(
         label='From',
+        validators=DATE_LIMITS,
         required=False,
         widget=forms.DateInput(
             attrs={'class': 'form-control', 'type': 'date'},
@@ -29,6 +38,7 @@ class PeriodForm(forms.Form):
     )
     end = forms.DateField(
         label='To',
+        validators=DATE_LIMITS,
         required=False,
         widget=forms.DateInput(
             attrs={'class': 'form-control', 'type': 'date'},
@@ -67,3 +77,12 @@ class PeriodForm(forms.Form):
             '30days': today - timedelta(days=29),
             'month': today.replace(day=1),
         }[period], today
+
+
+class TrailForm(PeriodForm):
+    staff = forms.CharField(
+        label='Username',
+        required=False,
+        max_length=150,
+        widget=forms.TextInput(attrs={'class': 'form-control'}),
+    )

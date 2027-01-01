@@ -1,0 +1,49 @@
+{% extends "clinical/base.html" %}
+
+{% block title %}Audit Trail | Hospital Management System{% endblock %}
+
+{% block content %}
+
+<div class="d-flex flex-wrap gap-2 mb-4 d-print-none">
+    {% for key, label in sources %}
+        <a class="btn btn-sm {% if key == source %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'reports:audit_trail_source' key %}{% querystring page=None %}">{{ label }}</a>
+    {% endfor %}
+</div>
+
+<h2 class="mb-1">Audit Trail: {{ title }}</h2>
+<p class="text-muted">Recorded automatically. Entries cannot be edited or deleted here.</p>
+
+<form method="get" class="row g-2 align-items-end mb-4 d-print-none">
+    {% for field in form %}
+        <div class="col-md-3">
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+    {% endfor %}
+    <div class="col-12"><button type="submit" class="btn btn-primary">Show</button> <span class="text-muted small">The two dates are used with "Custom dates" only.</span></div>
+    {% for error in form.non_field_errors %}<div class="col-12 text-danger">{{ error }}</div>{% endfor %}
+</form>
+
+{% if page is not None %}
+<div class="table-responsive">
+    <table class="table align-middle">
+        <thead><tr><th>Time</th><th>Staff</th><th>Action</th>{% for column in columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+        <tbody>
+            {% for time, staff, action, cells in rows %}
+                <tr>
+                    <td class="text-nowrap">{{ time|date:"d M Y, H:i" }}</td>
+                    <td>{{ staff.username|default:"-" }}</td>
+                    <td>{{ action }}</td>
+                    {% for cell in cells %}<td style="overflow-wrap: break-word;">{{ cell|default_if_none:""|default:"-"|linebreaksbr }}</td>{% endfor %}
+                </tr>
+            {% empty %}
+                <tr><td colspan="{{ columns|length|add:3 }}" class="text-center text-muted py-3">Nothing was recorded in this period.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% include "billing/_pages.html" %}
+{% endif %}
+
+{% endblock %}

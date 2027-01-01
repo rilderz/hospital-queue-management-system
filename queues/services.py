@@ -325,6 +325,13 @@ def start_service(ticket_id, actor=None):
         actor, department, 'start patient service'
     )
 
+    if department.code in ['TRIAGE', 'OPD']:
+        require_role(
+            actor,
+            ['NURSE', 'DOCTOR'],
+            f'start patient service in {department.name}',
+        )
+
     if ticket.status != QueueTicket.Status.CALLED:
         raise ValueError(
             "Only called tickets can start service."

@@ -31,6 +31,8 @@ urlpatterns = [
         name='patient_history',
     ),
 
+    path('<uuid:pk>/edit/', views.edit_patient, name='patient_edit'),
+
     path(
         '<uuid:pk>/',
         views.patient_detail,

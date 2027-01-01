@@ -2,12 +2,14 @@ import csv
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.http import Http404, StreamingHttpResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_safe
 
-from .forms import PeriodForm
+from .forms import PeriodForm, TrailForm
 from .reports import REPORTS, ROWS_ON_SCREEN, Period
+from .trail import SOURCES
 
 
 REPORT_ROLES = ['ADMIN', 'AUDITOR']
@@ -32,10 +34,8 @@ def get_report(name):
     return REPORTS[name]
 
 
-def get_form(request):
-    return PeriodForm(
-        request.GET if 'period' in request.GET else {'period': '30days'}
-    )
+def get_form(request, form_class=PeriodForm):
+    return form_class({'period': '30days', **request.GET.dict()})
 
 
 @login_required
@@ -111,3 +111,41 @@ def export(request, name, section_key):
     )
 
     return response
+
+
+@login_required
+@require_safe
+def audit_trail(request, source='activity'):
+    """Recorded actions, newest first."""
+
+    require_report_role(request.user)
+
+    if source not in SOURCES:
+        raise Http404("There is no such history.")
+
+    title, build = SOURCES[source]
+    form = get_form(request, TrailForm)
+    columns, page, rows = [], None, []
+
+    if form.is_valid():
+        columns, records, describe = build(
+            Period(*form.get_dates()),
+            form.cleaned_data['staff'],
+            request.user.role == 'ADMIN',
+        )
+        page = Paginator(records, 50).get_page(request.GET.get('page'))
+        rows = [describe(record) for record in page]
+
+    return render(
+        request,
+        'audit/trail.html',
+        {
+            'source': source,
+            'title': title,
+            'sources': [(key, value[0]) for key, value in SOURCES.items()],
+            'form': form,
+            'columns': columns,
+            'page': page,
+            'rows': rows,
+        },
+    )

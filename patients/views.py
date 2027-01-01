@@ -1,14 +1,20 @@
 
-from django.db import transaction
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Prefetch, Q
+from django.db import transaction
+from django.db.models import Exists, OuterRef, Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from audit.submissions import claim_submission
+from audit.activity import Action, describe_changes, record
+from audit.submissions import (
+    claim_submission,
+    get_version,
+    save_if_current,
+)
+from emergency.models import EmergencyCase
 from queues.cancellation import REASON_MAX_LENGTH, require_confirmation
 from queues.models import Department, QueueEvent, QueueTicket
 from queues.services import create_queue_ticket
@@ -16,6 +22,7 @@ from queues.services import create_queue_ticket
 from . import services
 from .forms import PatientRegistrationForm, VisitRegistrationForm
 from .models import Patient, Visit
+from .search import search_patients
 
 
 def require_patient_access(user):
@@ -59,11 +66,32 @@ def require_registration_access(user):
         )
 
 
+class PossibleDuplicate(Exception):
+    """Patients with the same name and date of birth already exist."""
+
+    def __init__(self, patients):
+        self.patients = patients
+
+
+def find_same_person(data):
+    return list(Patient.objects.filter(
+        first_name__iexact=data['first_name'],
+        last_name__iexact=data['last_name'],
+        date_of_birth=data['date_of_birth'],
+    ).order_by('created_at')[:5])
+
+
 @login_required
 def register_patient(request):
-    """Register a new outpatient patient."""
+    """
+    Register a new outpatient patient.
+
+    When someone with the same name and date of birth is on record, the
+    receptionist is shown them and must confirm this is another person.
+    """
 
     require_registration_access(request.user)
+    matches = []
 
     if request.method == 'POST':
         form = PatientRegistrationForm(request.POST)
@@ -74,22 +102,44 @@ def register_patient(request):
                     claim_submission(
                         request.POST.get('submission_key'), request.user
                     )
+                    same = find_same_person(form.cleaned_data)
+                    confirmed = request.POST.get('confirm_new') == 'yes'
+
+                    if same and not confirmed:
+                        raise PossibleDuplicate(same)
+
                     patient = form.save()
+                    record(
+                        Action.PATIENT_REGISTERED,
+                        request.user,
+                        request,
+                        subject=patient.patient_number,
+                        patient=patient,
+                        summary=(
+                            'Confirmed as a different person from '
+                            + ', '.join(p.patient_number for p in same)
+                            if same else ''
+                        ),
+                    )
+
+            except PossibleDuplicate as found:
+                matches = found.patients
 
             except ValueError as error:
                 messages.warning(request, str(error))
                 return redirect('patient_list')
 
-            messages.success(
-                request,
-                f"Patient {patient.patient_number} "
-                "was registered successfully."
-            )
+            if not matches:
+                messages.success(
+                    request,
+                    f"Patient {patient.patient_number} "
+                    "was registered successfully."
+                )
 
-            return redirect(
-                'patient_detail',
-                pk=patient.pk,
-            )
+                return redirect(
+                    'patient_detail',
+                    pk=patient.pk,
+                )
 
     else:
         form = PatientRegistrationForm()
@@ -99,6 +149,60 @@ def register_patient(request):
         'patients/patient_form.html',
         {
             'form': form,
+            'matches': matches,
+        },
+    )
+
+
+@login_required
+@transaction.atomic
+def edit_patient(request, pk):
+    """Correct a patient's details. The old values stay in the history."""
+
+    require_registration_access(request.user)
+    patient = get_object_or_404(
+        Patient.objects.select_for_update(), pk=pk
+    )
+    patient_number = patient.patient_number
+    seen_version = request.POST.get('seen_version')
+    opened_version = get_version(patient)
+    form = PatientRegistrationForm(
+        request.POST if request.method == 'POST' else None,
+        instance=patient,
+    )
+
+    if request.method == 'POST':
+        if form.is_valid() and not form.has_changed():
+            messages.info(request, "Nothing was changed.")
+            return redirect('patient_detail', pk=pk)
+
+        if save_if_current(form, seen_version):
+            record(
+                Action.PATIENT_UPDATED,
+                request.user,
+                request,
+                subject=patient_number,
+                patient=patient,
+                summary='Changed: ' + ', '.join(
+                    form.fields[name].label for name in form.changed_data
+                ),
+                private_detail='\n'.join(describe_changes(form)),
+            )
+            messages.success(
+                request, f"Patient {patient_number} has been updated."
+            )
+            return redirect('patient_detail', pk=pk)
+
+    return render(
+        request,
+        'patients/patient_form.html',
+        {
+            'form': form,
+            'patient': patient,
+            'patient_number': patient_number,
+            'seen_version': (
+                opened_version if seen_version is None else seen_version
+            ),
         },
     )
 
@@ -113,15 +217,7 @@ def patient_list(request):
 
     patients = Patient.objects.filter(is_active=True)
 
-    if search_query:
-        patients = patients.filter(
-            Q(patient_number__icontains=search_query)
-            | Q(first_name__icontains=search_query)
-            | Q(middle_name__icontains=search_query)
-            | Q(last_name__icontains=search_query)
-            | Q(phone_number__icontains=search_query)
-        )
-
+    patients = search_patients(patients, search_query)
     patients = patients.order_by('-created_at')
 
     paginator = Paginator(patients, 15)
@@ -160,6 +256,10 @@ def patient_detail(request, pk):
         {
             'patient': patient,
             'visits': visits,
+            'activity': (
+                patient.activity.select_related('actor')[:10]
+                if request.user.role in REGISTRATION_ROLES else []
+            ),
             'can_register': request.user.role in REGISTRATION_ROLES,
             'can_view_history': request.user.role in HISTORY_ROLES,
         },
@@ -315,6 +415,23 @@ def visit_close(request, patient_pk, visit_pk):
     )
 
 
+def get_unfinished_visits(patient):
+    """Open visits that no queue or emergency case is dealing with."""
+
+    return patient.visits.filter(
+        ~Exists(QueueTicket.objects.filter(
+            visit=OuterRef('pk'),
+            status__in=[
+                QueueTicket.Status.WAITING,
+                QueueTicket.Status.CALLED,
+                QueueTicket.Status.IN_SERVICE,
+            ],
+        )),
+        ~Exists(EmergencyCase.objects.open().filter(visit=OuterRef('pk'))),
+        status=Visit.Status.OPEN,
+    ).order_by('visit_date')
+
+
 @login_required
 def register_visit(request, patient_pk):
     """
@@ -332,8 +449,19 @@ def register_visit(request, patient_pk):
         is_active=True,
     )
 
+    unfinished = list(get_unfinished_visits(patient))
+
     if request.method == 'POST':
         form = VisitRegistrationForm(request.POST)
+
+        if (
+            form.is_valid()
+            and unfinished
+            and request.POST.get('confirm_new') != 'yes'
+        ):
+            form.add_error(
+                None, "Confirm that the patient needs another visit."
+            )
 
         if form.is_valid():
             try:
@@ -409,5 +537,6 @@ def register_visit(request, patient_pk):
         {
             'form': form,
             'patient': patient,
+            'unfinished': unfinished,
         },
     )

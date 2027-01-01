@@ -1,269 +1,63 @@
-{% load submissions %}<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Register Patient | Hospital Queue System</title>
+{% extends "clinical/base.html" %}
+{% load submissions %}
 
+{% block title %}{% if patient %}Edit Patient{% else %}Register Patient{% endif %} | Hospital Management System{% endblock %}
+
+{% block extra_css %}
     <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            font-family: Arial, sans-serif;
-            background: #f3f6fa;
-            color: #263445;
-        }
-
-        header {
-            background: #123b5d;
-            color: white;
-            padding: 20px 7%;
-        }
-
-        header h1 {
-            margin: 0;
-            font-size: 22px;
-        }
-
-        header p {
-            margin: 6px 0 0;
-            color: #d5e5f2;
-            font-size: 14px;
-        }
-
-        main {
-            max-width: 950px;
-            margin: 35px auto;
-            padding: 0 20px;
-        }
-
-        .card {
-            background: white;
-            padding: 30px;
-            border-radius: 10px;
-            box-shadow: 0 3px 15px rgba(0,0,0,.06);
-        }
-
-        .card h2 {
-            margin-top: 0;
-            color: #123b5d;
-        }
-
-        .section-title {
-            margin: 28px 0 18px;
-            padding-bottom: 10px;
-            border-bottom: 1px solid #e3e9ef;
-            color: #315a78;
-            font-size: 16px;
-        }
-
-        .form-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 18px;
-        }
-
-        .field {
-            display: flex;
-            flex-direction: column;
-            gap: 7px;
-        }
-
-        .field label {
-            font-size: 14px;
-            font-weight: bold;
-        }
-
-        .field input,
-        .field select,
-        .field textarea {
+        .patient-field input,
+        .patient-field select,
+        .patient-field textarea {
             width: 100%;
-            padding: 11px;
+            padding: 10px;
             border: 1px solid #cbd5df;
             border-radius: 6px;
-            font-size: 14px;
             background: white;
         }
-
-        .field input:focus,
-        .field select:focus,
-        .field textarea:focus {
-            outline: 2px solid #8bbce0;
-            border-color: #2475a8;
-        }
-
-        .full-width {
-            grid-column: 1 / -1;
-        }
-
-        .error {
-            color: #b42318;
-            font-size: 13px;
-        }
-
-        .messages {
-            padding: 12px;
-            margin-bottom: 20px;
-            border-radius: 6px;
-            background: #e5f6ec;
-            color: #176b39;
-        }
-
-        .button {
-            margin-top: 25px;
-            padding: 13px 22px;
-            background: #176b9b;
-            border: none;
-            border-radius: 6px;
-            color: white;
-            font-size: 15px;
-            cursor: pointer;
-        }
-
-        .button:hover {
-            background: #105579;
-        }
-
-        .required-note {
-            color: #687789;
-            font-size: 13px;
-        }
-
-        @media (max-width: 650px) {
-            .form-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .full-width {
-                grid-column: auto;
-            }
-
-            .card {
-                padding: 20px;
-            }
-        }
     </style>
-</head>
+{% endblock %}
 
-<body>
+{% block content %}
 
-<header>
-    <h1>Hospital Queue Management System</h1>
-    <p>Outpatient Patient Registration</p>
-</header>
+<h2>{% if patient %}Edit Patient Details{% else %}Register New Patient{% endif %}</h2>
+<p class="text-muted">
+    {% if patient %}{{ patient_number }}. The previous details are kept in the change history.{% endif %}
+    Fields marked with an asterisk are required.
+</p>
 
-<main>
-    <div class="card">
+<form method="post">
+    {% csrf_token %}
+    {% if patient %}<input type="hidden" name="seen_version" value="{{ seen_version }}">{% else %}{% submission_key %}{% endif %}
 
-        <h2>Register New Patient</h2>
-        <p class="required-note">
-            Enter the patient's information below.
-            Fields marked with an asterisk are required.
-        </p>
+    {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
 
-        {% if messages %}
-            {% for message in messages %}
-                <div class="messages">
-                    {{ message }}
-                </div>
-            {% endfor %}
-        {% endif %}
-
-        <form method="POST">
-            {% csrf_token %}
-            {% submission_key %}
-
-            {% if form.non_field_errors %}
-                <div class="error">
-                    {{ form.non_field_errors }}
-                </div>
-            {% endif %}
-
-            <h3 class="section-title">Personal Information</h3>
-
-            <div class="form-grid">
-
-                {% for field in form %}
-                    {% if field.name == 'first_name' or field.name == 'middle_name' or field.name == 'last_name' or field.name == 'date_of_birth' or field.name == 'gender' %}
-
-                        <div class="field">
-                            <label for="{{ field.id_for_label }}">
-                                {{ field.label }}
-                                {% if field.field.required %}*{% endif %}
-                            </label>
-
-                            {{ field }}
-
-                            {% for error in field.errors %}
-                                <span class="error">{{ error }}</span>
-                            {% endfor %}
-                        </div>
-
-                    {% endif %}
+    {% if matches %}
+        <div class="alert alert-warning">
+            <p><strong>This patient may already be registered.</strong> Nothing has been saved yet. The same name and date of birth belong to:</p>
+            <ul>
+                {% for match in matches %}
+                    <li><a href="{% url 'patient_detail' match.pk %}">{{ match.patient_number }}</a> {{ match.first_name }} {{ match.middle_name }} {{ match.last_name }}, phone {{ match.phone_number|default:"not provided" }}</li>
                 {% endfor %}
+            </ul>
+            <label><input type="checkbox" name="confirm_new" value="yes" required> This is a different person. Register them.</label>
+        </div>
+    {% endif %}
 
+    <div class="row">
+        {% for field in form %}
+            {% if field.name == 'first_name' %}<h5 class="mt-2">Personal Information</h5>{% endif %}
+            {% if field.name == 'phone_number' %}<h5 class="mt-2">Contact Information</h5>{% endif %}
+            {% if field.name == 'emergency_contact_name' %}<h5 class="mt-2">Emergency Contact</h5>{% endif %}
+            <div class="{% if field.name == 'address' %}col-12{% else %}col-md-6{% endif %} mb-3 patient-field">
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+                {{ field }}
+                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
             </div>
-
-            <h3 class="section-title">Contact Information</h3>
-
-            <div class="form-grid">
-
-                {% for field in form %}
-                    {% if field.name == 'phone_number' or field.name == 'email' or field.name == 'address' %}
-
-                        <div class="field {% if field.name == 'address' %}full-width{% endif %}">
-                            <label for="{{ field.id_for_label }}">
-                                {{ field.label }}
-                                {% if field.field.required %}*{% endif %}
-                            </label>
-
-                            {{ field }}
-
-                            {% for error in field.errors %}
-                                <span class="error">{{ error }}</span>
-                            {% endfor %}
-                        </div>
-
-                    {% endif %}
-                {% endfor %}
-
-            </div>
-
-            <h3 class="section-title">Emergency Contact</h3>
-
-            <div class="form-grid">
-
-                {% for field in form %}
-                    {% if field.name == 'emergency_contact_name' or field.name == 'emergency_contact_phone' %}
-
-                        <div class="field">
-                            <label for="{{ field.id_for_label }}">
-                                {{ field.label }}
-                                {% if field.field.required %}*{% endif %}
-                            </label>
-
-                            {{ field }}
-
-                            {% for error in field.errors %}
-                                <span class="error">{{ error }}</span>
-                            {% endfor %}
-                        </div>
-
-                    {% endif %}
-                {% endfor %}
-
-            </div>
-
-            <button type="submit" class="button">
-                Register Patient
-            </button>
-
-        </form>
+        {% endfor %}
     </div>
-</main>
 
-</body>
-</html>
+    <button type="submit" class="btn btn-primary">{% if patient %}Save Changes{% else %}Register Patient{% endif %}</button>
+    <a class="btn btn-outline-secondary" href="{% if patient %}{% url 'patient_detail' patient.pk %}{% else %}{% url 'patient_list' %}{% endif %}">Back</a>
+</form>
+
+{% endblock %}

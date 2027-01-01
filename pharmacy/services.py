@@ -16,6 +16,10 @@ from .models import (
 )
 
 
+# Catches typing mistakes only. It is not a clinical limit.
+MAX_QUANTITY = 10000
+
+
 @transaction.atomic
 def create_prescription(visit_id, items, actor=None, submission_key=None):
     """
@@ -55,8 +59,10 @@ def create_prescription(visit_id, items, actor=None, submission_key=None):
     )
 
     for item in items:
-        if item['quantity_prescribed'] < 1:
-            raise ValueError("Each quantity must be at least 1.")
+        if not 1 <= item['quantity_prescribed'] <= MAX_QUANTITY:
+            raise ValueError(
+                f"Each quantity must be between 1 and {MAX_QUANTITY:,}."
+            )
 
         PrescriptionItem.objects.create(
             prescription=prescription,

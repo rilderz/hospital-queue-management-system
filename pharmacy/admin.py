@@ -1,5 +1,7 @@
 from django.contrib import admin
 
+from audit.admin import RecordedPriceAdmin
+
 from .models import (
     DispensingRecord,
     MedicinePrice,
@@ -47,7 +49,7 @@ class DispensingRecordAdmin(ReadOnlyMixin, admin.ModelAdmin):
 
 
 @admin.register(MedicinePrice)
-class MedicinePriceAdmin(admin.ModelAdmin):
+class MedicinePriceAdmin(RecordedPriceAdmin):
     list_display = ('name', 'dosage', 'unit_price', 'is_active')
     list_filter = ('is_active',)
     search_fields = ('name', 'dosage')

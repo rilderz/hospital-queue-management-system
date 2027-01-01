@@ -9,9 +9,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from audit.activity import Action, record, record_price
 from audit.submissions import get_version, save_if_current
 from laboratory.models import LabRequest
 from patients.models import Patient, Visit
+from patients.search import match_patient
 from pharmacy.services import match_medicine
 
 from . import services
@@ -82,6 +84,12 @@ def dashboard(request):
                 awaiting.select_related('patient', 'bill')
                 .order_by('visit_date')[:25]
             ),
+            'consultations': (
+                services.get_uncharged_consultations()
+                .select_related('patient', 'bill')
+                .order_by('completed_at')[:25]
+            ),
+            'consultation_days': services.CONSULTATION_REMINDER_DAYS,
             'can_charge': request.user.role == 'CASHIER',
         },
     )
@@ -199,6 +207,7 @@ def service_edit(request, service_id=None):
         saved = save_if_current(form, seen_version)
 
         if saved:
+            record_price(form, request.user, service is None, request)
             messages.success(request, f"{saved} saved.")
             return redirect('billing:service_list')
 
@@ -220,12 +229,16 @@ def service_edit(request, service_id=None):
 
 @login_required
 @require_POST
+@transaction.atomic
 def service_toggle(request, service_id):
     """Make a service available or unavailable for new charges."""
 
     require_billing_role(request.user, ['ADMIN'])
 
-    service = get_object_or_404(ServicePrice, pk=service_id)
+    service = get_object_or_404(
+        ServicePrice.objects.select_for_update(), pk=service_id
+    )
+    was_active = service.is_active
 
     # The button says which state it sets, so two administrators pressing
     # "Deactivate" cannot switch the service back on.
@@ -234,6 +247,12 @@ def service_toggle(request, service_id):
         wanted == 'yes' if wanted in ('yes', 'no') else not service.is_active
     )
     service.save(update_fields=['is_active', 'updated_at'])
+
+    if service.is_active != was_active:
+        record(
+            Action.PRICE_CHANGED, request.user, request, subject=service,
+            summary='Activated' if service.is_active else 'Deactivated',
+        )
     messages.success(
         request,
         f"{service.name} is now "
@@ -257,14 +276,9 @@ def patient_search(request):
     if query:
         patients = Patient.objects.order_by('last_name', 'first_name', 'pk')
 
-        # Every word must match, so "Jane Doe" finds Jane Doe.
         for word in query.split():
             patients = patients.filter(
-                Q(first_name__icontains=word)
-                | Q(middle_name__icontains=word)
-                | Q(last_name__icontains=word)
-                | Q(patient_number__icontains=word)
-                | Q(phone_number__icontains=word)
+                match_patient(word)
                 | Q(pk__in=Visit.objects.filter(
                     Q(visit_number__icontains=word)
                     | Q(bill__bill_number__icontains=word)
@@ -368,6 +382,10 @@ def bill_detail(request, bill_id):
                 visit=bill.visit_id,
             ),
             'uncharged_medicines': medicines,
+            'consultation_uncharged': (
+                services.get_uncharged_consultations()
+                .filter(pk=bill.visit_id).exists()
+            ),
             'can_charge': request.user.role == 'CASHIER',
         },
     )

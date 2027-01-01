@@ -2,6 +2,7 @@
 import uuid
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 
 
@@ -16,6 +17,20 @@ class Department(models.Model):
 
     class Meta:
         ordering = ['name']
+
+    def clean(self):
+        super().clean()
+
+        # A department being added has no tickets to look up yet.
+        if self.pk and not self.is_active and self.tickets.filter(status__in=[
+            QueueTicket.Status.WAITING,
+            QueueTicket.Status.CALLED,
+            QueueTicket.Status.IN_SERVICE,
+        ]).exists():
+            raise ValidationError(
+                "This department still has patients in its queue, so it "
+                "cannot be deactivated."
+            )
 
     def __str__(self):
         return f"{self.code} - {self.name}"

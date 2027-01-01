@@ -19,6 +19,8 @@
 
 {% include "billing/_bill_header.html" %}
 
+{% if consultation_uncharged %}<div class="alert alert-info">The consultation for this visit has not been charged.</div>{% endif %}
+
 {% if uncharged_tests or uncharged_medicines %}
     <div class="alert alert-warning">
         <h5>Not Charged Yet</h5>

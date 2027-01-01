@@ -53,4 +53,25 @@
     </table>
 </div>
 
+{% if consultations %}
+    <h5>Completed Consultations Without a Consultation Charge</h5>
+    <p class="text-muted">From the last {{ consultation_days }} days. Charge them, or leave them if the consultation was free.{% if consultations|length == 25 %} The oldest 25 are shown.{% endif %}</p>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>Patient</th><th>Patient Number</th><th>Visit</th><th>Completed</th><th>Action</th></tr></thead>
+            <tbody>
+                {% for visit in consultations %}
+                    <tr>
+                        <td>{{ visit.patient.first_name }} {{ visit.patient.last_name }}</td>
+                        <td>{{ visit.patient.patient_number }}</td>
+                        <td>{{ visit.visit_number }}</td>
+                        <td>{{ visit.completed_at|date:"d M Y, H:i" }}</td>
+                        <td>{% include "billing/_open_bill.html" %}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endif %}
+
 {% endblock %}

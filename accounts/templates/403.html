@@ -1,0 +1,4 @@
+{% extends "error_page.html" %}
+{% block title %}You cannot open this page{% endblock %}
+{% block heading %}You cannot open this page{% endblock %}
+{% block message %}{{ exception|default:"Your role does not have access to it." }}{% endblock %}
