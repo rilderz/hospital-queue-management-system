@@ -1,0 +1,39 @@
+{% extends "clinical/base.html" %}
+
+{% block title %}Lab Results | Hospital Management System{% endblock %}
+
+{% block content %}
+
+<h2>Lab Results</h2>
+<p class="text-muted">Investigations you have requested, newest first.</p>
+
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr><th>Requested</th><th>Patient</th><th>Investigation</th><th>Status</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+            {% for lab in page_obj %}
+                <tr>
+                    <td>{{ lab.requested_at|date:"d M Y, H:i" }}</td>
+                    <td>{{ lab.visit.patient.first_name }} {{ lab.visit.patient.last_name }}</td>
+                    <td>{{ lab.test_name }}</td>
+                    <td>{{ lab.get_status_display }}</td>
+                    <td><a href="{% url 'laboratory:detail' lab.pk %}">{% if lab.status == 'COMPLETED' %}View Result{% else %}View{% endif %}</a></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-3">You have not requested any investigations.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if page_obj.paginator.num_pages > 1 %}
+    <p>
+        {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+        Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+        {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+    </p>
+{% endif %}
+
+{% endblock %}

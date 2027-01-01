@@ -1,0 +1,137 @@
+{% extends "clinical/base.html" %}
+
+{% block title %}{{ case.case_number }} | Hospital Management System{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+        <h2 class="mb-1">Emergency Case {{ case.case_number }}</h2>
+        <p class="text-muted mb-0">{{ case.get_status_display }}, visit {{ visit.visit_number }}</p>
+    </div>
+    <a href="{% url 'emergency:dashboard' %}" class="btn btn-outline-secondary">Back to Emergency Cases</a>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body row">
+        <div class="col-md-4 mb-2"><strong>Patient</strong><br>
+            <a href="{% url 'patient_detail' patient.pk %}">{{ patient.first_name }} {{ patient.middle_name }} {{ patient.last_name }}</a>
+        </div>
+        <div class="col-md-4 mb-2"><strong>Date of Birth</strong><br>{{ patient.date_of_birth|date:"d M Y" }}</div>
+        <div class="col-md-4 mb-2"><strong>Gender</strong><br>{{ patient.get_gender_display }}</div>
+        <div class="col-md-4 mb-2"><strong>Registered</strong><br>{{ case.created_at|date:"d M Y, H:i" }}</div>
+        <div class="col-md-4 mb-2"><strong>Treatment Started</strong><br>{{ case.treatment_started_at|date:"d M Y, H:i"|default:"Not started" }}</div>
+        <div class="col-md-4 mb-2"><strong>Clinician</strong><br>{% firstof case.assigned_clinician.get_full_name case.assigned_clinician.username "Unassigned" %}</div>
+        <div class="col-md-4 mb-2"><strong>Emergency Contact</strong><br>
+            {{ patient.emergency_contact_name|default:"Not provided" }} {{ patient.emergency_contact_phone }}
+        </div>
+        <div class="col-12"><strong>Presenting Problem</strong><br>{{ case.presenting_problem|linebreaksbr }}</div>
+    </div>
+</div>
+
+{% if visit.clinical_assessment %}
+    <div class="card mb-4">
+        <div class="card-header"><h5 class="mb-0">Earlier Triage Assessment</h5></div>
+        <div class="card-body">
+            {{ visit.clinical_assessment.chief_complaint }}<br>
+            Temperature {{ visit.clinical_assessment.temperature_c|default_if_none:"—" }} °C,
+            BP {{ visit.clinical_assessment.systolic_bp|default_if_none:"—" }}/{{ visit.clinical_assessment.diastolic_bp|default_if_none:"—" }},
+            pulse {{ visit.clinical_assessment.pulse_bpm|default_if_none:"—" }},
+            oxygen {{ visit.clinical_assessment.oxygen_saturation|default_if_none:"—" }} %
+        </div>
+    </div>
+{% endif %}
+
+{% if visit.consultation %}
+    <div class="card mb-4">
+        <div class="card-header"><h5 class="mb-0">Earlier Consultation Notes</h5></div>
+        <div class="card-body">
+            <p><strong>History:</strong> {{ visit.consultation.history|default:"Not recorded"|linebreaksbr }}</p>
+            <p><strong>Examination:</strong> {{ visit.consultation.examination|default:"Not recorded"|linebreaksbr }}</p>
+            <p><strong>Diagnosis:</strong> {{ visit.consultation.diagnosis|default:"Not recorded"|linebreaksbr }}</p>
+            <p class="mb-0"><strong>Treatment plan:</strong> {{ visit.consultation.treatment_plan|default:"Not recorded"|linebreaksbr }}</p>
+        </div>
+    </div>
+{% endif %}
+
+{% include "laboratory/_visit_requests.html" %}
+
+{% if is_open and can_close %}
+    <p>
+        <a href="{% url 'laboratory:request_test' visit.pk %}" class="btn btn-outline-primary">
+            Request Lab Test
+        </a>
+    </p>
+{% endif %}
+
+{% if is_open %}
+    <div class="row">
+        <div class="col-md-6 mb-4">
+            <h5>Progress</h5>
+            {% for value, label in next_statuses %}
+                <form method="post" action="{% url 'emergency:change_status' case.pk %}" class="mb-2">
+                    {% csrf_token %}
+                    <button type="submit" name="status" value="{{ value }}" class="btn btn-primary">Move to {{ label }}</button>
+                </form>
+            {% endfor %}
+        </div>
+
+        <form method="post" action="{% url 'emergency:assign' case.pk %}" class="col-md-6 mb-4">
+            {% csrf_token %}
+            <h5>Assigned Clinician</h5>
+            <div class="d-flex gap-2">
+                {{ assign_form.clinician }}
+                <button type="submit" class="btn btn-outline-primary">Assign</button>
+            </div>
+            {% for error in assign_form.clinician.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </form>
+    </div>
+
+    <form method="post" action="{% url 'emergency:add_note' case.pk %}" class="mb-4">
+        {% csrf_token %}
+        <h5>Add Clinical Note</h5>
+        {{ note_form.note }}
+        {% for error in note_form.note.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        <button type="submit" class="btn btn-outline-primary mt-2">Add Note</button>
+    </form>
+
+    {% if can_close %}
+        <form method="post" action="{% url 'emergency:close' case.pk %}" class="card mb-4"
+              onsubmit="return confirm('Close this case and the patient visit?');">
+            {% csrf_token %}
+            <div class="card-header"><h5 class="mb-0">Close Case</h5></div>
+            <div class="card-body">
+                {% for field in close_form %}
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                {% endfor %}
+                <button type="submit" class="btn btn-danger">Close Case and Visit</button>
+            </div>
+        </form>
+    {% endif %}
+{% else %}
+    <div class="alert alert-secondary">
+        <strong>{{ case.get_outcome_display }}</strong>, closed {{ case.closed_at|date:"d M Y, H:i" }}
+        by {% firstof case.closed_by.get_full_name case.closed_by.username "Unknown staff member" %}.<br>
+        {{ case.closing_summary|linebreaksbr }}
+    </div>
+{% endif %}
+
+<h5>Case History</h5>
+<ul class="list-group">
+    {% for event in events %}
+        <li class="list-group-item">
+            <strong>{{ event.get_event_type_display }}</strong>
+            <span class="text-muted">
+                {{ event.created_at|date:"d M Y, H:i" }},
+                {% firstof event.performed_by.get_full_name event.performed_by.username "Unknown staff member" %}
+            </span>
+            <div>{{ event.description|linebreaksbr }}</div>
+        </li>
+    {% endfor %}
+</ul>
+
+{% endblock %}

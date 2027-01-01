@@ -173,6 +173,16 @@ def create_queue_ticket(visit_id, department_id, actor=None):
             "or cancelled visit."
         )
 
+    from emergency.models import EmergencyCase
+
+    if EmergencyCase.objects.open().filter(
+        visit__patient_id=visit.patient_id,
+    ).exists():
+        raise ValueError(
+            "This patient has an open emergency case and cannot "
+            "join an ordinary queue."
+        )
+
     existing_ticket = QueueTicket.objects.filter(
         visit=visit,
         department=department,
@@ -224,7 +234,7 @@ def call_next_ticket(department_id, actor=None):
 
     require_role(
         actor,
-        ['RECEPTIONIST', 'QUEUE_MANAGER'],
+        ['RECEPTIONIST', 'QUEUE_MANAGER', 'DOCTOR'],
         'call the next patient',
     )
 
@@ -243,6 +253,14 @@ def call_next_ticket(department_id, actor=None):
     require_department_access(
         actor, department, 'call patients'
     )
+
+    # Doctors call their own consultation patients only. Calling in
+    # other departments remains a reception/queue-manager duty.
+    if actor.role == 'DOCTOR' and department.code != 'OPD':
+        raise PermissionError(
+            "Doctors can only call patients in the "
+            "General Outpatient department."
+        )
 
     ticket = (
         QueueTicket.objects
@@ -333,6 +351,64 @@ def start_service(ticket_id, actor=None):
 # ============================================================
 # 5. COMPLETE PATIENT SERVICE
 # ============================================================
+
+def get_visit_ready_for_closure(ticket, actor):
+    """
+    Lock and return the visit that an OPD ticket is about to close.
+
+    Must run inside complete_service's transaction, after the department
+    and ticket are locked. Raises when the visit cannot be closed yet.
+    """
+
+    from clinical.models import Consultation
+
+    require_role(
+        actor, ['DOCTOR'], 'complete an outpatient consultation'
+    )
+
+    consultation = (
+        Consultation.objects
+        .select_for_update()
+        .filter(visit_id=ticket.visit_id)
+        .first()
+    )
+
+    if consultation is None or not consultation.diagnosis.strip():
+        raise ValueError(
+            "A doctor's consultation with a diagnosis is required "
+            "before completing the OPD ticket."
+        )
+
+    visit = Visit.objects.select_for_update().get(pk=ticket.visit_id)
+
+    if visit.status in [
+        Visit.Status.COMPLETED,
+        Visit.Status.CANCELLED,
+    ]:
+        raise ValueError(
+            "This visit has already been completed or cancelled."
+        )
+
+    has_other_active_ticket = (
+        QueueTicket.objects
+        .filter(
+            visit=visit,
+            status__in=[
+                QueueTicket.Status.WAITING,
+                QueueTicket.Status.CALLED,
+                QueueTicket.Status.IN_SERVICE,
+            ],
+        )
+        .exclude(pk=ticket.pk)
+        .exists()
+    )
+
+    if has_other_active_ticket:
+        raise ValueError(
+            "This visit still has an active ticket in another queue."
+        )
+
+    return visit
 
 
 @transaction.atomic
@@ -433,6 +509,11 @@ def complete_service(ticket_id, actor=None):
             "Only tickets currently in service can be completed."
         )
 
+    consultation_visit = None
+
+    if department.code == 'OPD':
+        consultation_visit = get_visit_ready_for_closure(ticket, actor)
+
     triage_assessment = None
 
     if triage_reference:
@@ -525,8 +606,20 @@ def complete_service(ticket_id, actor=None):
         description=(
             f"Patient service completed for ticket "
             f"{ticket.ticket_number}."
+            + (
+                f" Visit {consultation_visit.visit_number} completed."
+                if consultation_visit is not None else ""
+            )
         ),
     )
+
+    # Finishing the OPD consultation closes the whole visit.
+    if consultation_visit is not None:
+        consultation_visit.status = Visit.Status.COMPLETED
+        consultation_visit.completed_at = ticket.completed_at
+        consultation_visit.save(
+            update_fields=['status', 'completed_at', 'updated_at']
+        )
 
     # Automatically route completed Triage visits to OPD.
     if triage_assessment is not None:

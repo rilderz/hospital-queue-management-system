@@ -1,0 +1,65 @@
+{% extends "clinical/base.html" %}
+
+{% block title %}Emergency | Hospital Management System{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+        <h2 class="mb-1">Emergency Cases</h2>
+        <p class="text-muted mb-0">{{ open_cases|length }} open, longest waiting first</p>
+    </div>
+    <a href="{% url 'patient_list' %}" class="btn btn-danger">Find Patient to Register</a>
+</div>
+
+<div class="table-responsive mb-4">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Case</th>
+                <th>Patient</th>
+                <th>Presenting Problem</th>
+                <th>Status</th>
+                <th>Clinician</th>
+                <th>Registered</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for case in open_cases %}
+                <tr>
+                    <td><strong>{{ case.case_number }}</strong></td>
+                    <td>{{ case.patient.first_name }} {{ case.patient.last_name }}</td>
+                    <td>{{ case.presenting_problem|truncatechars:80 }}</td>
+                    <td>
+                        <span class="badge {% if case.status == 'WAITING' %}bg-danger{% elif case.status == 'IN_TREATMENT' %}bg-primary{% else %}bg-secondary{% endif %}">
+                            {{ case.get_status_display }}
+                        </span>
+                    </td>
+                    <td>{% firstof case.assigned_clinician.get_full_name case.assigned_clinician.username "Unassigned" %}</td>
+                    <td>{{ case.created_at|date:"d M, H:i" }} ({{ case.created_at|timesince }})</td>
+                    <td><a href="{% url 'emergency:detail' case.pk %}" class="btn btn-primary btn-sm">Open Case</a></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No open emergency cases.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<h5>Closed Today</h5>
+<ul class="list-group">
+    {% for case in closed_today %}
+        <li class="list-group-item d-flex justify-content-between">
+            <span>
+                {{ case.patient.first_name }} {{ case.patient.last_name }}
+                <span class="text-muted">{{ case.case_number }}, {{ case.get_outcome_display }}</span>
+            </span>
+            <a href="{% url 'emergency:detail' case.pk %}">View</a>
+        </li>
+    {% empty %}
+        <li class="list-group-item text-muted">No cases closed today.</li>
+    {% endfor %}
+</ul>
+
+{% endblock %}

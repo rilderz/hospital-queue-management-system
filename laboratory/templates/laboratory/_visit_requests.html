@@ -1,0 +1,19 @@
+{% if lab_requests %}
+    <div class="card mb-4">
+        <div class="card-header"><h5 class="mb-0">Laboratory Investigations</h5></div>
+        <ul class="list-group list-group-flush">
+            {% for lab in lab_requests %}
+                <li class="list-group-item">
+                    <strong>{{ lab.test_name }}</strong>
+                    <span class="badge {% if lab.status == 'COMPLETED' %}bg-success{% elif lab.status == 'IN_PROGRESS' %}bg-primary{% else %}bg-secondary{% endif %}">
+                        {{ lab.get_status_display }}
+                    </span>
+                    <span class="text-muted">{{ lab.request_number }}</span>
+                    {% if lab.status == 'COMPLETED' %}
+                        <div>{{ lab.result|linebreaksbr }}</div>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+{% endif %}

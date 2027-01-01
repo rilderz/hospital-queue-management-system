@@ -114,6 +114,20 @@ def queue_dashboard(request):
         and request.user.assigned_department_id == department.pk
     )
 
+    user_role = request.user.role
+    is_opd = department is not None and department.code == 'OPD'
+
+    can_call_next = (
+        user_role in ['RECEPTIONIST', 'QUEUE_MANAGER']
+        or (user_role == 'DOCTOR' and is_opd)
+    )
+
+    # OPD tickets are completed from the consultation page, by a doctor.
+    can_open_consultation = is_opd and user_role == 'DOCTOR'
+    can_complete_service = not is_opd and user_role in [
+        'NURSE', 'DOCTOR', 'LABORATORY', 'PHARMACIST',
+    ]
+
     can_undo_priority = (
         department is not None
         and request.user.role in ['ADMIN', 'QUEUE_MANAGER']
@@ -134,6 +148,9 @@ def queue_dashboard(request):
             'in_service_tickets': in_service_tickets,
             'can_change_priority': can_change_priority,
             'can_undo_priority': can_undo_priority,
+            'can_call_next': can_call_next,
+            'can_open_consultation': can_open_consultation,
+            'can_complete_service': can_complete_service,
         },
     )
 

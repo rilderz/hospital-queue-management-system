@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     'patients',
     'queues',
     'clinical',
+    'emergency',
     'laboratory',
     'pharmacy',
     'billing',

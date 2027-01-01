@@ -1,0 +1,61 @@
+{% extends "clinical/base.html" %}
+
+{% block title %}{{ lab_request.request_number }} | Hospital Management System{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+        <h2 class="mb-1">{{ lab_request.test_name }}</h2>
+        <p class="text-muted mb-0">
+            {{ lab_request.request_number }}, {{ lab_request.get_status_display }}
+            {% if lab_request.is_emergency %}<span class="badge bg-danger">Emergency</span>{% endif %}
+        </p>
+    </div>
+    <a href="{% if request.user.role == 'DOCTOR' %}{% url 'laboratory:my_requests' %}{% else %}{% url 'laboratory:dashboard' %}{% endif %}" class="btn btn-outline-secondary">Back</a>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-4 mb-2"><strong>Patient</strong><br>{{ patient.first_name }} {{ patient.middle_name }} {{ patient.last_name }}</div>
+    <div class="col-md-4 mb-2"><strong>Patient Number</strong><br>{{ patient.patient_number }}</div>
+    <div class="col-md-4 mb-2"><strong>Date of Birth / Gender</strong><br>{{ patient.date_of_birth|date:"d M Y" }}, {{ patient.get_gender_display }}</div>
+    <div class="col-md-4 mb-2"><strong>Requested</strong><br>
+        {{ lab_request.requested_at|date:"d M Y, H:i" }} by
+        {% firstof lab_request.requested_by.get_full_name lab_request.requested_by.username "Unknown staff member" %}
+    </div>
+    {% if lab_request.started_at %}
+        <div class="col-md-4 mb-2"><strong>Started</strong><br>
+            {{ lab_request.started_at|date:"d M Y, H:i" }} by
+            {% firstof lab_request.started_by.get_full_name lab_request.started_by.username "Unknown staff member" %}
+        </div>
+    {% endif %}
+    {% if lab_request.completed_at %}
+        <div class="col-md-4 mb-2"><strong>Completed</strong><br>
+            {{ lab_request.completed_at|date:"d M Y, H:i" }} by
+            {% firstof lab_request.completed_by.get_full_name lab_request.completed_by.username "Unknown staff member" %}
+        </div>
+    {% endif %}
+    <div class="col-12"><strong>Clinical Reason</strong><br>{{ lab_request.clinical_reason|default:"Not provided"|linebreaksbr }}</div>
+</div>
+
+{% if lab_request.status == 'COMPLETED' %}
+    <h5>Result</h5>
+    <div class="border rounded p-3">{{ lab_request.result|linebreaksbr }}</div>
+{% elif lab_request.status == 'IN_PROGRESS' and can_process %}
+    <form method="post" onsubmit="return confirm('Record this result? It cannot be changed here afterwards.');">
+        {% csrf_token %}
+        <label class="form-label" for="{{ form.result.id_for_label }}">{{ form.result.label }}</label>
+        {{ form.result }}
+        {% for error in form.result.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        <button type="submit" class="btn btn-primary mt-3">Record Result and Complete</button>
+    </form>
+{% elif lab_request.status == 'PENDING' and can_process %}
+    <form method="post" action="{% url 'laboratory:start' lab_request.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary">Start Test</button>
+    </form>
+{% else %}
+    <p class="text-muted">The result is not available yet.</p>
+{% endif %}
+
+{% endblock %}

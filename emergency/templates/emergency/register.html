@@ -1,0 +1,29 @@
+{% extends "clinical/base.html" %}
+
+{% block title %}Register Emergency | Hospital Management System{% endblock %}
+
+{% block content %}
+
+<h2>Register Emergency</h2>
+<p>
+    <strong>{{ patient.first_name }} {{ patient.last_name }}</strong>
+    <span class="text-muted">{{ patient.patient_number }}</span>
+</p>
+
+<div class="alert alert-warning">
+    The patient goes straight to the emergency dashboard. Any active Triage
+    or OPD ticket they hold is cancelled.
+</div>
+
+<form method="post">
+    {% csrf_token %}
+    <div class="mb-3">
+        <label class="form-label" for="{{ form.presenting_problem.id_for_label }}">{{ form.presenting_problem.label }}</label>
+        {{ form.presenting_problem }}
+        {% for error in form.presenting_problem.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    <button type="submit" class="btn btn-danger">Open Emergency Case</button>
+    <a href="{% url 'patient_detail' patient.pk %}" class="btn btn-outline-secondary">Cancel</a>
+</form>
+
+{% endblock %}

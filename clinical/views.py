@@ -1,19 +1,23 @@
-
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from queues.models import Department, QueueTicket
 from queues.services import (
+    NoWaitingTickets,
+    call_next_ticket,
     change_ticket_priority,
     complete_service,
+    start_service,
 )
 
-from .forms import TriageAssessmentForm
-from .models import TriageAssessment
+from .forms import ConsultationForm, TriageAssessmentForm
+from .models import Consultation, TriageAssessment
+from .services import save_consultation
 
 def require_triage_access(user):
     """Allow only active nurses and doctors assigned to Triage."""
@@ -259,8 +263,11 @@ def triage_assessment(request, ticket_id):
                     messages.error(request, str(error))
 
     else:
+        # Start from the ticket's priority so that a patient already
+        # marked urgent is not downgraded by an untouched field.
         form = TriageAssessmentForm(
             instance=existing_assessment,
+            initial={'priority': ticket.priority},
         )
 
     return render(
@@ -271,5 +278,213 @@ def triage_assessment(request, ticket_id):
             'ticket': ticket,
             'patient': ticket.visit.patient,
             'assessment': existing_assessment,
+        },
+    )
+
+
+# ============================================================
+# DOCTOR CONSULTATIONS
+# ============================================================
+
+def require_consultation_access(user):
+    """Allow only active doctors assigned to General Outpatient."""
+
+    if not user.is_active or user.role != 'DOCTOR':
+        raise PermissionDenied(
+            "Only doctors can access outpatient consultations."
+        )
+
+    if (
+        user.assigned_department_id is None
+        or user.assigned_department.code != 'OPD'
+    ):
+        raise PermissionDenied(
+            "You must be assigned to the General Outpatient department."
+        )
+
+
+@login_required
+def consultation_dashboard(request):
+    """Display the doctor's OPD queue and today's completed patients."""
+
+    require_consultation_access(request.user)
+
+    department = request.user.assigned_department
+
+    tickets = (
+        QueueTicket.objects
+        .filter(department=department)
+        .select_related('visit__patient')
+    )
+
+    active_tickets = list(
+        tickets
+        .filter(status__in=[
+            QueueTicket.Status.WAITING,
+            QueueTicket.Status.CALLED,
+            QueueTicket.Status.IN_SERVICE,
+        ])
+        .order_by('-priority', 'created_at', 'id')
+    )
+
+    return render(
+        request,
+        'clinical/consultation_dashboard.html',
+        {
+            'department': department,
+            'tickets': active_tickets,
+            'waiting_count': sum(
+                ticket.status == QueueTicket.Status.WAITING
+                for ticket in active_tickets
+            ),
+            'completed_today': tickets.filter(
+                status=QueueTicket.Status.COMPLETED,
+                completed_at__date=timezone.localdate(),
+            ).order_by('-completed_at'),
+        },
+    )
+
+
+@login_required
+@require_POST
+def consultation_call_next(request):
+    """Call the next waiting OPD patient."""
+
+    require_consultation_access(request.user)
+
+    try:
+        ticket = call_next_ticket(
+            department_id=request.user.assigned_department_id,
+            actor=request.user,
+        )
+        messages.success(
+            request,
+            f"Patient ticket {ticket.ticket_number} has been called.",
+        )
+
+    except NoWaitingTickets:
+        messages.warning(request, "There are no waiting patients.")
+
+    except (ValueError, PermissionError) as error:
+        messages.error(request, str(error))
+
+    return redirect('clinical:consultation_dashboard')
+
+
+@login_required
+@require_POST
+def consultation_start(request, ticket_id):
+    """Start service for a called patient and open the consultation."""
+
+    require_consultation_access(request.user)
+
+    try:
+        start_service(ticket_id=ticket_id, actor=request.user)
+
+    except (ValueError, PermissionError) as error:
+        messages.error(request, str(error))
+        return redirect('clinical:consultation_dashboard')
+
+    return redirect('clinical:consultation', ticket_id=ticket_id)
+
+
+@login_required
+def consultation(request, ticket_id):
+    """Record a consultation, or show it read-only once completed."""
+
+    require_consultation_access(request.user)
+
+    ticket = get_object_or_404(
+        QueueTicket.objects.select_related('visit__patient'),
+        pk=ticket_id,
+        department__code='OPD',
+    )
+    visit = ticket.visit
+
+    can_edit = ticket.status == QueueTicket.Status.IN_SERVICE
+
+    if not can_edit and ticket.status != QueueTicket.Status.COMPLETED:
+        messages.error(
+            request,
+            "The patient must be in service before consultation."
+        )
+        return redirect('clinical:consultation_dashboard')
+
+    record = (
+        Consultation.objects
+        .select_related('doctor')
+        .filter(visit=visit)
+        .first()
+    )
+    form = None
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        completing = action == 'complete'
+
+        # Validate against a separate instance; the service reloads and
+        # locks the stored record before writing.
+        form = ConsultationForm(request.POST, completing=completing)
+
+        if form.is_valid():
+            try:
+                save_consultation(
+                    ticket_id=ticket.pk,
+                    actor=request.user,
+                    data=form.cleaned_data,
+                    complete=completing,
+                )
+
+            except (ValueError, PermissionError) as error:
+                messages.error(request, str(error))
+
+            else:
+                if completing:
+                    messages.success(
+                        request,
+                        f"Consultation completed. Visit "
+                        f"{visit.visit_number} is now closed.",
+                    )
+                    return redirect('clinical:consultation_dashboard')
+
+                messages.success(request, "Consultation notes saved.")
+
+                if action == 'request_lab':
+                    return redirect(
+                        'laboratory:request_test', visit_id=visit.pk
+                    )
+
+                return redirect(
+                    'clinical:consultation', ticket_id=ticket.pk
+                )
+
+    elif can_edit:
+        form = ConsultationForm(instance=record)
+
+    return render(
+        request,
+        'clinical/consultation.html',
+        {
+            'form': form,
+            'can_edit': can_edit,
+            'ticket': ticket,
+            'visit': visit,
+            'patient': visit.patient,
+            'consultation': record,
+            'triage': (
+                TriageAssessment.objects
+                .select_related('assessed_by')
+                .filter(visit=visit)
+                .first()
+            ),
+            'lab_requests': visit.lab_requests.all(),
+            'previous_consultations': (
+                Consultation.objects
+                .filter(visit__patient=visit.patient)
+                .exclude(visit=visit)
+                .select_related('visit', 'doctor')
+                .prefetch_related('visit__lab_requests')
+                .order_by('-consulted_at')[:5]
+            ),
         },
     )

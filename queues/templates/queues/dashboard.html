@@ -515,7 +515,7 @@
                 <p class="empty">No patients are currently waiting.</p>
             {% endfor %}
 
-            {% if waiting_tickets and request.user.role == 'RECEPTIONIST' or waiting_tickets and request.user.role == 'QUEUE_MANAGER' %}
+            {% if waiting_tickets and can_call_next %}
                 <form method="POST" action="{% url 'queues:call_next' %}">
                     {% csrf_token %}
 
@@ -598,7 +598,11 @@
                     <div class="ticket-actions">
                         <span class="priority priority-0">In Service</span>
 
-                        {% if request.user.role == 'NURSE' or request.user.role == 'DOCTOR' or request.user.role == 'LABORATORY' or request.user.role == 'PHARMACIST' %}
+                        {% if can_open_consultation %}
+                            <a href="{% url 'clinical:consultation' ticket.id %}">
+                                Open Consultation
+                            </a>
+                        {% elif can_complete_service %}
                             <form
                                 method="POST"
                                 action="{% url 'queues:complete_service' ticket.id %}"

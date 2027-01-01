@@ -1,0 +1,31 @@
+{% extends "clinical/base.html" %}
+
+{% block title %}Request Lab Test | Hospital Management System{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+        <h2 class="mb-1">Request Lab Test</h2>
+        <p class="text-muted mb-0">
+            {{ patient.first_name }} {{ patient.last_name }}, visit {{ visit.visit_number }}
+        </p>
+    </div>
+    <a href="{{ care_url }}" class="btn btn-outline-secondary">Back to Patient Care</a>
+</div>
+
+{% include "laboratory/_visit_requests.html" %}
+
+<form method="post">
+    {% csrf_token %}
+    {% for field in form %}
+        <div class="mb-3">
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-primary">Send Request</button>
+</form>
+
+{% endblock %}

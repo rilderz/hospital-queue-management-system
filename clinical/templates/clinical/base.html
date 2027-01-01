@@ -76,9 +76,31 @@
                 Queue Management
             </a>
 
-            <a class="nav-link" href="{% url 'clinical:triage_dashboard' %}">
-                Triage
-            </a>
+            {% if request.user.role == 'DOCTOR' and request.user.assigned_department.code == 'OPD' %}
+                <a class="nav-link" href="{% url 'clinical:consultation_dashboard' %}">
+                    Consultations
+                </a>
+            {% elif request.user.role == 'NURSE' or request.user.role == 'DOCTOR' %}
+                <a class="nav-link" href="{% url 'clinical:triage_dashboard' %}">
+                    Triage
+                </a>
+            {% endif %}
+
+            {% if request.user.role == 'NURSE' or request.user.role == 'DOCTOR' %}
+                <a class="nav-link" href="{% url 'emergency:dashboard' %}">
+                    Emergency
+                </a>
+            {% endif %}
+
+            {% if request.user.role == 'DOCTOR' %}
+                <a class="nav-link" href="{% url 'laboratory:my_requests' %}">
+                    Lab Results
+                </a>
+            {% elif request.user.role == 'LABORATORY' or request.user.role == 'ADMIN' %}
+                <a class="nav-link" href="{% url 'laboratory:dashboard' %}">
+                    Laboratory
+                </a>
+            {% endif %}
 
             <form method="post" action="/accounts/logout/">
                 {% csrf_token %}
@@ -95,7 +117,7 @@
 
     {% if messages %}
         {% for message in messages %}
-            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show">
+            <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show">
                 {{ message }}
                 <button
                     type="button"

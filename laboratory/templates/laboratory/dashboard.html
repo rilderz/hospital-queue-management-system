@@ -1,0 +1,100 @@
+{% extends "clinical/base.html" %}
+
+{% block title %}Laboratory | Hospital Management System{% endblock %}
+
+{% block content %}
+
+<h2>Laboratory</h2>
+<p class="text-muted">Open emergencies are listed first, then the oldest requests.</p>
+
+<h5>Pending Requests</h5>
+<div class="table-responsive mb-4">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr><th>Request</th><th>Patient</th><th>Investigation</th><th>Requested By</th><th>Requested</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+            {% for lab in pending %}
+                <tr>
+                    <td><strong>{{ lab.request_number }}</strong></td>
+                    <td>
+                        {{ lab.visit.patient.first_name }} {{ lab.visit.patient.last_name }}
+                        {% if lab.is_emergency %}<span class="badge bg-danger">Emergency</span>{% endif %}
+                    </td>
+                    <td>{{ lab.test_name }}</td>
+                    <td>{% firstof lab.requested_by.get_full_name lab.requested_by.username "Unknown staff member" %}</td>
+                    <td>{{ lab.requested_at|date:"d M, H:i" }}</td>
+                    <td>
+                        <a href="{% url 'laboratory:detail' lab.pk %}" class="btn btn-outline-secondary btn-sm">View</a>
+                        {% if request.user.role == 'LABORATORY' %}
+                            <form method="post" action="{% url 'laboratory:start' lab.pk %}" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary btn-sm">Start Test</button>
+                            </form>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-3">No pending requests.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<h5>In Progress</h5>
+<div class="table-responsive mb-4">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr><th>Request</th><th>Patient</th><th>Investigation</th><th>Requested By</th><th>Requested</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+            {% for lab in in_progress %}
+                <tr>
+                    <td><strong>{{ lab.request_number }}</strong></td>
+                    <td>
+                        {{ lab.visit.patient.first_name }} {{ lab.visit.patient.last_name }}
+                        {% if lab.is_emergency %}<span class="badge bg-danger">Emergency</span>{% endif %}
+                    </td>
+                    <td>{{ lab.test_name }}</td>
+                    <td>{% firstof lab.requested_by.get_full_name lab.requested_by.username "Unknown staff member" %}</td>
+                    <td>{{ lab.requested_at|date:"d M, H:i" }}</td>
+                    <td>
+                        <a href="{% url 'laboratory:detail' lab.pk %}" class="btn btn-primary btn-sm">{% if request.user.role == 'LABORATORY' %}Record Result{% else %}View{% endif %}</a>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-3">No tests in progress.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<h5>Completed Today</h5>
+<div class="table-responsive mb-4">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr><th>Request</th><th>Patient</th><th>Investigation</th><th>Requested By</th><th>Requested</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+            {% for lab in completed_today %}
+                <tr>
+                    <td><strong>{{ lab.request_number }}</strong></td>
+                    <td>
+                        {{ lab.visit.patient.first_name }} {{ lab.visit.patient.last_name }}
+                        {% if lab.is_emergency %}<span class="badge bg-danger">Emergency</span>{% endif %}
+                    </td>
+                    <td>{{ lab.test_name }}</td>
+                    <td>{% firstof lab.requested_by.get_full_name lab.requested_by.username "Unknown staff member" %}</td>
+                    <td>{{ lab.requested_at|date:"d M, H:i" }}</td>
+                    <td>
+                        <a href="{% url 'laboratory:detail' lab.pk %}" class="btn btn-outline-secondary btn-sm">View</a>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-3">No tests completed today.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}

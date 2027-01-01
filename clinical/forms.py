@@ -1,7 +1,6 @@
-
 from django import forms
 
-from .models import TriageAssessment
+from .models import Consultation, TriageAssessment
 
 
 class TriageAssessmentForm(forms.ModelForm):
@@ -103,3 +102,43 @@ class TriageAssessmentForm(forms.ModelForm):
                 )
 
         return cleaned_data
+
+
+class ConsultationForm(forms.ModelForm):
+    """
+    Doctor's consultation notes.
+
+    Notes can be saved while the consultation is under way. A diagnosis
+    is only mandatory when the doctor completes the visit.
+    """
+
+    def __init__(self, *args, completing=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['diagnosis'].required = completing
+
+    class Meta:
+        model = Consultation
+
+        fields = [
+            'history',
+            'examination',
+            'diagnosis',
+            'treatment_plan',
+            'follow_up',
+        ]
+
+        labels = {
+            'history': 'Patient History',
+            'examination': 'Examination Findings',
+            'diagnosis': 'Diagnosis (required to complete the visit)',
+            'treatment_plan': 'Treatment Plan',
+            'follow_up': 'Follow-up Instructions',
+        }
+
+        widgets = {
+            name: forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 3,
+            })
+            for name in fields
+        }

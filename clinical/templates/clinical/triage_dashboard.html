@@ -244,6 +244,11 @@
 
                                         {% endif %}
 
+                                        <a href="{% url 'emergency:register' ticket.visit.patient_id %}"
+                                           class="btn btn-outline-danger btn-sm">
+                                            Emergency
+                                        </a>
+
                                     </td>
 
                                 </tr>

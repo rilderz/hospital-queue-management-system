@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -244,9 +243,29 @@
             </a>
         {% endif %}
 
-        {% if user.role == 'ADMIN' or user.role == 'NURSE' or user.role == 'DOCTOR' %}
+        {% if user.role == 'DOCTOR' and user.assigned_department.code == 'OPD' %}
+            <a href="{% url 'clinical:consultation_dashboard' %}">
+                Consultations
+            </a>
+        {% elif user.role == 'ADMIN' or user.role == 'NURSE' or user.role == 'DOCTOR' %}
             <a href="/clinical/triage/">
                 Triage Services
+            </a>
+        {% endif %}
+
+        {% if user.role == 'NURSE' or user.role == 'DOCTOR' %}
+            <a href="{% url 'emergency:dashboard' %}">
+                Emergency
+            </a>
+        {% endif %}
+
+        {% if user.role == 'DOCTOR' %}
+            <a href="{% url 'laboratory:my_requests' %}">
+                Lab Results
+            </a>
+        {% elif user.role == 'ADMIN' or user.role == 'LABORATORY' %}
+            <a href="{% url 'laboratory:dashboard' %}">
+                Laboratory
             </a>
         {% endif %}
 
@@ -293,7 +312,15 @@
                 </div>
             {% endif %}
 
-            {% if user.role == 'ADMIN' or user.role == 'NURSE' or user.role == 'DOCTOR' %}
+            {% if user.role == 'DOCTOR' and user.assigned_department.code == 'OPD' %}
+                <div class="card">
+                    <h3>Consultations</h3>
+                    <p>Call patients, record consultations and complete outpatient visits.</p>
+                    <a href="{% url 'clinical:consultation_dashboard' %}">
+                        Open Consultations →
+                    </a>
+                </div>
+            {% elif user.role == 'ADMIN' or user.role == 'NURSE' or user.role == 'DOCTOR' %}
                 <div class="card">
                     <h3>Clinical Services</h3>
                     <p>Access Triage, patient assessments and clinical priority workflows.</p>
@@ -303,11 +330,33 @@
                 </div>
             {% endif %}
 
+            {% if user.role == 'NURSE' or user.role == 'DOCTOR' %}
+                <div class="card">
+                    <h3>Emergency</h3>
+                    <p>View and manage emergency cases outside the ordinary queues.</p>
+                    <a href="{% url 'emergency:dashboard' %}">
+                        Open Emergency Cases →
+                    </a>
+                </div>
+            {% endif %}
+
             {% if user.role == 'ADMIN' or user.role == 'LABORATORY' %}
                 <div class="card">
                     <h3>Laboratory</h3>
                     <p>Manage laboratory requests and patient investigations.</p>
-                    <span class="coming-soon">Under Development</span>
+                    <a href="{% url 'laboratory:dashboard' %}">
+                        Open Laboratory →
+                    </a>
+                </div>
+            {% endif %}
+
+            {% if user.role == 'DOCTOR' %}
+                <div class="card">
+                    <h3>Lab Results</h3>
+                    <p>Follow the investigations you have requested and read their results.</p>
+                    <a href="{% url 'laboratory:my_requests' %}">
+                        Open Lab Results →
+                    </a>
                 </div>
             {% endif %}
 
