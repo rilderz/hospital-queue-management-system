@@ -128,3 +128,44 @@ class Visit(models.Model):
 
     def __str__(self):
         return f"{self.visit_number} - {self.patient}"
+
+
+class VisitClosure(models.Model):
+    """Append-only record of an administrator closing a visit."""
+
+    visit = models.OneToOneField(
+        Visit,
+        on_delete=models.PROTECT,
+        related_name='closure',
+    )
+
+    # The record must always name who closed the visit.
+    closed_by = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.PROTECT,
+        related_name='visit_closures',
+    )
+
+    reason = models.CharField(max_length=300)
+    previous_status = models.CharField(
+        max_length=20, choices=Visit.Status.choices,
+    )
+    new_status = models.CharField(
+        max_length=20, choices=Visit.Status.choices,
+    )
+    closed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-closed_at', '-id']
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValueError("Visit closures cannot be modified.")
+
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Visit closures cannot be deleted.")
+
+    def __str__(self):
+        return f"Closure of {self.visit.visit_number}"

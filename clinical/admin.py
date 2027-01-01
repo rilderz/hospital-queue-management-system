@@ -3,6 +3,8 @@ from .models import TriageAssessment, Consultation
 
 @admin.register(TriageAssessment)
 class TriageAssessmentAdmin(admin.ModelAdmin):
+    """Read-only: assessments are recorded from the triage page."""
+
     list_display =(
         'visit',
         'assessed_by',
@@ -24,8 +26,20 @@ class TriageAssessmentAdmin(admin.ModelAdmin):
         'updated_at',
     )
 
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Consultation)
 class ConsultationAdmin(admin.ModelAdmin):
+    """Read-only: recorded by doctors from the consultation page."""
+
     list_display = (
         'visit',
         'doctor',
@@ -44,3 +58,12 @@ class ConsultationAdmin(admin.ModelAdmin):
         'consulted_at',
         'updated_at',
     )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

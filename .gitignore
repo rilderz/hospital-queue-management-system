@@ -20,6 +20,11 @@ db.sqlite3-journal
 media/
 staticfiles/
 
+# Databases and backups hold patient data
+*.sqlite3
+*.dump
+*.backup
+
 # Logs
 *.log
 

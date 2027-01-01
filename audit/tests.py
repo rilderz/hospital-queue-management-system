@@ -165,11 +165,13 @@ class IntegrationTests(TestCase):
                 'Visits Registered Today': '3', 'New Patients Today': '3',
             },
             self.nurse: {
-                'Awaiting Assessment': '1', 'Being Assessed': '0',
+                'Awaiting Assessment': '1',
+                'Delayed Patients': '0', 'Being Assessed': '0',
                 'Assessments Completed Today': '1', 'Open Emergencies': '1',
             },
             self.doctor: {
-                'Awaiting Consultation': '0', 'Under Consultation': '0',
+                'Awaiting Consultation': '0',
+                'Delayed Patients': '0', 'Under Consultation': '0',
                 'Open Emergencies': '1', 'My Lab Results Outstanding': '1',
                 'My Prescriptions Not Fully Dispensed': '1',
             },
@@ -190,6 +192,7 @@ class IntegrationTests(TestCase):
             },
             self.manager: {
                 'Waiting Patients': '1', 'Called Patients': '0',
+                'Delayed Patients': '0',
                 'Receiving Service': '0', 'Completed Today': '1',
                 'Average Waiting Today': '10 min',
                 'Average Service Today': '20 min',

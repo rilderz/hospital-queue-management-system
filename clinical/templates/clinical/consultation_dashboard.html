@@ -1,4 +1,5 @@
 {% extends "clinical/base.html" %}
+{% load queue_delays %}
 
 {% block title %}Consultations | Hospital Management System{% endblock %}
 
@@ -19,6 +20,8 @@
         </button>
     </form>
 </div>
+
+{% delay_warning department %}
 
 <h5>Active Patients</h5>
 
@@ -46,7 +49,7 @@
                             {{ ticket.get_priority_display }}
                         </span>
                     </td>
-                    <td>{{ ticket.get_status_display }}</td>
+                    <td>{{ ticket.get_status_display }}{% ticket_age ticket %}</td>
                     <td>{{ ticket.created_at|date:"d M Y, H:i" }}</td>
                     <td>
                         {% if ticket.status == 'IN_SERVICE' %}

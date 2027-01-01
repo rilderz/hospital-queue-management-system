@@ -1,5 +1,6 @@
 
 {% extends "clinical/base.html" %}
+{% load queue_delays %}
 
 {% block title %}Triage Queue | Hospital Management System{% endblock %}
 
@@ -103,6 +104,8 @@
         </div>
 
     </div>
+
+    {% delay_warning department %}
 
     <!-- Active patients -->
     <div class="card shadow-sm border-0">
@@ -212,6 +215,8 @@
                                             </span>
 
                                         {% endif %}
+
+                                        {% ticket_age ticket %}
 
                                     </td>
 

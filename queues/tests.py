@@ -1,5 +1,8 @@
-from django.test import TestCase
+from datetime import timedelta
+
+from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import User
 from clinical.models import TriageAssessment
@@ -9,7 +12,8 @@ from . import services
 from .models import Department, QueueEvent, QueueTicket
 
 
-class QueueTests(TestCase):
+class QueueTestCase(TestCase):
+    """Departments, staff and helpers for the queue tests."""
 
     @classmethod
     def setUpTestData(cls):
@@ -41,6 +45,9 @@ class QueueTests(TestCase):
             visit=Visit.objects.create(patient=self.patient()),
             department=department or self.triage, status=status, **kwargs,
         )
+
+
+class QueueTests(QueueTestCase):
 
     def register(self, patient):
         self.client.force_login(self.receptionist)
@@ -248,3 +255,102 @@ class QueueTests(TestCase):
             self.assertEqual(
                 self.client.get(
                     f'/admin/clinical/{model}/?q=jane').status_code, 200)
+
+
+@override_settings(
+    QUEUE_WAITING_WARNING_MINUTES=60, QUEUE_CALLED_WARNING_MINUTES=10,
+)
+class DelayWarningTests(QueueTestCase):
+
+    def aged(self, status, minutes, department=None, **kwargs):
+        ticket = self.ticket(status, department, **kwargs)
+        then = timezone.now() - timedelta(minutes=minutes)
+        QueueTicket.objects.filter(pk=ticket.pk).update(
+            created_at=then,
+            called_at=None if status == 'WAITING' else then)
+        return ticket
+
+    def queue_page(self, user, department=None):
+        self.client.force_login(user)
+        url = reverse('queues:dashboard')
+        if department:
+            url += f'?department={department.pk}'
+        return self.client.get(url)
+
+    def test_only_tickets_past_their_limit_are_delayed(self):
+        for status, minutes, expected in [
+            ('WAITING', 59, 0), ('WAITING', 61, 1),
+            ('CALLED', 9, 0), ('CALLED', 11, 1),
+            ('IN_SERVICE', 999, 0), ('COMPLETED', 999, 0),
+            ('CANCELLED', 999, 0),
+        ]:
+            with self.subTest(status=status, minutes=minutes):
+                ticket = self.aged(status, minutes)
+                page = self.queue_page(self.nurse)
+                self.assertContains(page, 'Delayed: ', count=expected)
+                self.assertContains(
+                    page, '1 delayed ticket in', count=expected)
+                QueueTicket.objects.filter(pk=ticket.pk).delete()
+
+    def test_limits_come_from_settings(self):
+        self.aged('WAITING', 61)
+        self.aged('CALLED', 11)
+        for waiting, called, expected in [
+            (60, 10, 2), (90, 10, 1), (90, 20, 0), (0, 10, 1), (0, 0, 0),
+        ]:
+            with self.subTest(waiting=waiting, called=called):
+                with override_settings(
+                    QUEUE_WAITING_WARNING_MINUTES=waiting,
+                    QUEUE_CALLED_WARNING_MINUTES=called,
+                ):
+                    self.assertContains(
+                        self.queue_page(self.nurse), 'Delayed: ',
+                        count=expected)
+
+    def test_staff_see_warnings_where_they_work(self):
+        self.aged('CALLED', 30)
+        self.aged('WAITING', 90, self.opd)
+        for user, department in [
+            (self.manager, None), (self.nurse, None),
+            (self.receptionist, None), (self.doctor, None),
+            (self.admin, self.triage), (self.admin, self.opd),
+        ]:
+            self.assertContains(
+                self.queue_page(user, department), '1 delayed ticket in')
+        for user, name in [
+            (self.nurse, 'clinical:triage_dashboard'),
+            (self.doctor, 'clinical:consultation_dashboard'),
+        ]:
+            self.client.force_login(user)
+            page = self.client.get(reverse(name))
+            self.assertContains(page, '1 delayed ticket in')
+            self.assertContains(page, 'Delayed: ', count=1)
+        for user in (self.manager, self.nurse, self.doctor):
+            self.client.force_login(user)
+            stats = self.client.get(
+                reverse('staff_dashboard')).context['stats']
+            self.assertIn(
+                ('Delayed Patients', '1'),
+                [(s['label'], s['value']) for s in stats])
+        self.client.force_login(self.cashier)
+        self.assertEqual(
+            self.client.get(reverse('queues:dashboard')).status_code, 403)
+
+    def test_warnings_change_neither_tickets_nor_their_order(self):
+        old = self.aged('WAITING', 500, self.opd)
+        older = self.aged('WAITING', 600, self.opd)
+        urgent = self.ticket(department=self.opd, priority=2)
+        self.aged('CALLED', 500, self.opd)
+        before = list(QueueTicket.objects.order_by('pk').values())
+        page = self.queue_page(self.doctor)
+        self.assertEqual(
+            [t.pk for t in page.context['waiting_tickets']],
+            [urgent.pk, older.pk, old.pk])
+        self.client.get(reverse('clinical:consultation_dashboard'))
+        self.client.get(reverse('staff_dashboard'))
+        self.assertEqual(
+            list(QueueTicket.objects.order_by('pk').values()), before)
+        self.assertFalse(QueueEvent.objects.exists())
+        for expected in (urgent, older, old):
+            called = services.call_next_ticket(self.opd.pk, self.doctor)
+            self.assertEqual(called.pk, expected.pk)

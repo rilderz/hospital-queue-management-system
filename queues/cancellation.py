@@ -8,18 +8,18 @@ from django.utils import timezone
 REASON_MAX_LENGTH = 300
 
 
-def require_confirmation(data):
+def require_confirmation(data, what='cancellation'):
     """Refuse a submitted form whose confirmation was not accepted."""
 
     if data.get('confirmed') != 'yes':
-        raise ValueError("Confirm the cancellation before continuing.")
+        raise ValueError(f"Confirm the {what} before continuing.")
 
 
-def clean_reason(reason, what):
+def clean_reason(reason, what, action='cancel'):
     """Return the reason without surrounding spaces, or refuse."""
 
     if not isinstance(reason, str) or not reason.strip():
-        raise ValueError(f"A reason is required to cancel this {what}.")
+        raise ValueError(f"A reason is required to {action} this {what}.")
 
     reason = reason.strip()
 

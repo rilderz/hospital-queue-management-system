@@ -1,19 +1,19 @@
 from django.contrib.auth import login
 from django.contrib.auth import logout
-from django.contrib.auth.forms import AuthenticationForm
 from django.shortcuts import redirect
 from django.shortcuts import render
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 
 from .dashboards import get_dashboard
+from .forms import StaffLoginForm
 
 
 def staff_login(request):
     if request.user.is_authenticated:
         return redirect('staff_dashboard')
 
-    form = AuthenticationForm(request, data=request.POST or None)
+    form = StaffLoginForm(request, data=request.POST or None)
 
     if request.method == 'POST' and form.is_valid():
         login(request, form.get_user())

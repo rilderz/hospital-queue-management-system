@@ -2,7 +2,11 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
+from .forms import AdminLoginForm
 from .models import User
+
+
+admin.site.login_form = AdminLoginForm
 
 
 @admin.register(User)
@@ -55,3 +59,8 @@ class CustomUserAdmin(UserAdmin):
             ),
         }),
     )
+
+    # Deleting an account would erase its name from clinical and queue
+    # history. Untick "Active" instead.
+    def has_delete_permission(self, request, obj=None):
+        return False

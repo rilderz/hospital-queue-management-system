@@ -6,10 +6,13 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
+from queues.cancellation import REASON_MAX_LENGTH, require_confirmation
 from queues.models import Department, QueueEvent, QueueTicket
 from queues.services import create_queue_ticket
 
+from . import services
 from .forms import PatientRegistrationForm, VisitRegistrationForm
 from .models import Patient, Visit
 
@@ -160,6 +163,7 @@ def with_visit_records(visits, show_billing):
         visits
         .select_related(
             'registered_by',
+            'closure__closed_by',
             'clinical_assessment__assessed_by',
             'consultation__doctor',
             'emergency_case__assigned_clinician',
@@ -246,15 +250,58 @@ def visit_detail(request, patient_pk, visit_pk):
         patient_id=patient_pk,
     )
 
+    can_close = (
+        request.user.role in services.CLOSE_ROLES
+        and visit.status == Visit.Status.OPEN
+    )
+
     return render(
         request,
         'patients/visit_detail.html',
         {
+            'can_close': can_close,
+            'blockers': (
+                services.get_closure_blockers(visit) if can_close else []
+            ),
+            'closed_status': services.get_closed_status(visit).label,
+            'reason_max_length': REASON_MAX_LENGTH,
             'visit': visit,
             'patient': visit.patient,
             'show_clinical': show_clinical,
             'show_billing': show_billing,
         },
+    )
+
+
+@login_required
+@require_POST
+def visit_close(request, patient_pk, visit_pk):
+    """Close an open visit that has no queue ticket or unfinished care."""
+
+    if (
+        not request.user.is_active
+        or request.user.role not in services.CLOSE_ROLES
+    ):
+        raise PermissionDenied("Only administrators can close a visit.")
+
+    visit = get_object_or_404(Visit, pk=visit_pk, patient_id=patient_pk)
+
+    try:
+        require_confirmation(request.POST, 'closure')
+        closure = services.close_visit(
+            visit.pk, request.POST.get('reason', ''), request.user
+        )
+        messages.success(
+            request,
+            f"Visit {visit.visit_number} has been closed as "
+            f"{closure.get_new_status_display().lower()}.",
+        )
+
+    except (ValueError, PermissionError) as error:
+        messages.error(request, str(error))
+
+    return redirect(
+        'visit_detail', patient_pk=patient_pk, visit_pk=visit_pk
     )
 
 

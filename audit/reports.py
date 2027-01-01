@@ -27,7 +27,7 @@ from billing.models import Bill, BillItem, Payment, ServicePrice
 from clinical.models import Consultation, TriageAssessment
 from emergency.models import EmergencyCase
 from laboratory.models import LabRequest
-from patients.models import Patient, Visit
+from patients.models import Patient, Visit, VisitClosure
 from pharmacy.models import DispensingRecord, Prescription, PrescriptionItem
 from queues.models import Department, QueueTicket
 
@@ -282,6 +282,18 @@ def visit_report(period):
                 visits, 'visit_date', total=Count('pk'),
                 completed=completed, cancelled=cancelled, active=active,
             ),
+        ),
+        Section(
+            'closures', 'Visits Closed by Administrators',
+            ['Closed', 'Visit Number', 'Closed By', 'Previous Status',
+             'New Status', 'Reason'],
+            VisitClosure.objects.filter(
+                period.filter('closed_at'),
+            ).values_list(
+                'closed_at', 'visit__visit_number', 'closed_by__username',
+                'previous_status', 'new_status', 'reason',
+            ),
+            'Listed by the date of closing, not the date of the visit.',
         ),
     ]
 

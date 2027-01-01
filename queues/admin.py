@@ -18,6 +18,8 @@ class DepartmentAdmin(admin.ModelAdmin):
 
 @admin.register(QueueTicket)
 class QueueTicketAdmin(admin.ModelAdmin):
+    """Read-only: the queue pages check permission and keep history."""
+
     list_display = (
         'ticket_number',
         'visit',
@@ -34,8 +36,6 @@ class QueueTicketAdmin(admin.ModelAdmin):
     )
     list_filter = ('department', 'priority', 'status')
     ordering = ('-created_at',)
-    # Status changes, including cancelling, go through the queue pages,
-    # which check permission and record the history.
     readonly_fields = (
         'ticket_number',
         'status',
@@ -44,6 +44,12 @@ class QueueTicketAdmin(admin.ModelAdmin):
         'started_at',
         'completed_at',
     )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
     def has_delete_permission(self, request, obj=None):
         return False

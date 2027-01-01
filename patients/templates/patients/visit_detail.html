@@ -45,4 +45,26 @@
     </div>
 </div>
 
+{% if can_close %}
+<div class="card mb-4 d-print-none">
+    <div class="card-header"><h5 class="mb-0">Close Visit</h5></div>
+    <div class="card-body">
+        {% if blockers %}
+            <p class="mb-1">This visit cannot be closed yet:</p>
+            <ul class="mb-0">{% for blocker in blockers %}<li>{{ blocker }}</li>{% endfor %}</ul>
+        {% else %}
+            <p>Nothing is outstanding on this visit. Closing it will mark it as <strong>{{ closed_status }}</strong>{% if closed_status == 'Cancelled' %}, because no diagnosis was recorded{% endif %}. Tickets and clinical records stay as they are.</p>
+            <form method="post" action="{% url 'visit_close' patient.pk visit.pk %}" onsubmit="if (!confirm('Close this visit as {{ closed_status }}? This cannot be undone.')) return false; this.confirmed.value = 'yes'; return true;">
+                {% csrf_token %}
+                <input type="hidden" name="confirmed" value="">
+                <label class="form-label" for="close-reason">Reason for closing</label>
+                <input type="text" name="reason" id="close-reason" class="form-control mb-2" maxlength="{{ reason_max_length }}" required>
+                <div class="form-text mb-3">Auditors can read this reason. Do not include clinical details.</div>
+                <button type="submit" class="btn btn-danger">Close Visit</button>
+            </form>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
 {% endblock %}

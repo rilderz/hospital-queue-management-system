@@ -35,6 +35,12 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
+# Debug pages reveal code and settings, so they stay on this computer.
+if DEBUG and not set(ALLOWED_HOSTS) <= {'127.0.0.1', 'localhost', '[::1]'}:
+    raise RuntimeError(
+        'Set DJANGO_DEBUG=False before allowing other hosts.'
+    )
+
 
 # ============================================================
 # APPLICATION DEFINITION
@@ -71,6 +77,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'accounts.middleware.PrivatePagesMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -126,6 +133,7 @@ DATABASES = {
             '5432',
         ),
         'CONN_MAX_AGE': 60,
+        'CONN_HEALTH_CHECKS': True,
     }
 }
 
@@ -152,6 +160,7 @@ AUTH_PASSWORD_VALIDATORS = [
             'django.contrib.auth.password_validation.'
             'MinimumLengthValidator'
         ),
+        'OPTIONS': {'min_length': 10},
     },
     {
         'NAME': (
@@ -179,6 +188,15 @@ TIME_ZONE = 'Africa/Nairobi'
 # Printed at the top of payment receipts.
 HOSPITAL_NAME = os.environ.get(
     'HOSPITAL_NAME', 'Hospital Queue Management System'
+)
+
+# Minutes before the queue pages mark a ticket as delayed: waiting to be
+# called, and called without service starting. 0 turns a warning off.
+QUEUE_WAITING_WARNING_MINUTES = int(
+    os.environ.get('QUEUE_WAITING_WARNING_MINUTES', '120')
+)
+QUEUE_CALLED_WARNING_MINUTES = int(
+    os.environ.get('QUEUE_CALLED_WARNING_MINUTES', '30')
 )
 
 USE_I18N = True
@@ -225,6 +243,22 @@ LOGOUT_REDIRECT_URL = '/accounts/login/'
 
 
 # ============================================================
+# SIGN-IN PROTECTION
+# ============================================================
+
+# Failed sign-ins allowed for one username from one computer, and how long
+# further attempts are refused. Counts are held in each server process.
+LOGIN_FAILURE_LIMIT = int(os.environ.get('LOGIN_FAILURE_LIMIT', '5'))
+LOGIN_LOCKOUT_MINUTES = int(os.environ.get('LOGIN_LOCKOUT_MINUTES', '15'))
+
+# Staff share computers: sign out after this long without opening a page,
+# or when the browser closes.
+SESSION_COOKIE_AGE = 60 * int(os.environ.get('SESSION_IDLE_MINUTES', '60'))
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+
+
+# ============================================================
 # PRODUCTION SECURITY SETTINGS
 # ============================================================
 
@@ -235,3 +269,14 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
     SECURE_SSL_REDIRECT = True
     X_FRAME_OPTIONS = 'DENY'
+
+    # Browsers remember to use HTTPS for this long. Raise it, for example
+    # to 31536000 (a year), once HTTPS is known to work.
+    SECURE_HSTS_SECONDS = int(
+        os.environ.get('DJANGO_HSTS_SECONDS', '3600')
+    )
+
+    # Only for a proxy that always sets this header itself. Otherwise
+    # visitors could claim to be using HTTPS.
+    if os.environ.get('DJANGO_BEHIND_PROXY', '').lower() == 'true':
+        SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

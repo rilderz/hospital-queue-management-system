@@ -1,5 +1,4 @@
-
-<!DOCTYPE html>
+{% load queue_delays %}<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -374,6 +373,8 @@
 
     {% if selected_department %}
 
+        {% delay_warning selected_department %}
+
         <div class="summary">
 
             <div class="summary-card">
@@ -441,6 +442,7 @@
                                     {{ ticket.visit.patient.first_name }}
                                     {{ ticket.visit.patient.last_name }}
                                 </div>
+                                {% ticket_age ticket %}
                             </div>
 
                             <span class="priority priority-{{ ticket.priority }}">
@@ -549,6 +551,7 @@
                             {{ ticket.visit.patient.first_name }}
                             {{ ticket.visit.patient.last_name }}
                         </div>
+                        {% ticket_age ticket %}
                     </div>
 
                     <div class="ticket-actions">

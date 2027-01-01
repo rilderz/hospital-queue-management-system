@@ -1,5 +1,10 @@
 {% load billing_format %}
 {# Everything recorded for one visit. Needs show_clinical and show_billing. #}
+{% with closure=visit.closure %}{% if closure %}
+    <h6>Closed by Administrator</h6>
+    <p>{{ closure.closed_at|date:"d M Y, H:i" }}, {% firstof closure.closed_by.get_full_name closure.closed_by.username %}. Status changed from {{ closure.get_previous_status_display }} to {{ closure.get_new_status_display }}.{% if show_clinical %}<br><strong>Reason:</strong> {{ closure.reason }}{% endif %}</p>
+{% endif %}{% endwith %}
+
 {% with tickets=visit.queue_tickets.all %}{% if tickets %}
     <h6>Queue Tickets</h6>
     <div class="table-responsive"><table class="table table-sm">

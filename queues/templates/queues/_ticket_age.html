@@ -1,0 +1,1 @@
+{% if age %}<div style="font-size: 13px; {% if age.is_delayed %}color: #991b1b; font-weight: bold;{% else %}color: #64748b;{% endif %}">{% if age.is_delayed %}&#9888; Delayed: {% endif %}{% if ticket.status == 'CALLED' %}called {{ age.since|timesince }} ago{% else %}waiting {{ age.since|timesince }}{% endif %}</div>{% endif %}

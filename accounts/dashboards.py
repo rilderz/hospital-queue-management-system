@@ -17,6 +17,7 @@ from emergency.models import EmergencyCase
 from laboratory.models import LabRequest
 from patients.models import Patient, Visit
 from pharmacy.models import DispensingRecord, Prescription
+from queues.delays import delayed
 from queues.models import Department, QueueTicket
 
 from .models import User
@@ -103,14 +104,17 @@ def department_table(title):
     return table(
         title,
         ['Department', 'Waiting', 'Called', 'In Service',
-         'Completed Today'],
+         'Delayed', 'Completed Today'],
         Department.objects.filter(is_active=True).annotate(
             waiting=count(Ticket.WAITING),
             called=count(Ticket.CALLED),
             serving=count(Ticket.IN_SERVICE),
+            late=Count('tickets', filter=delayed('tickets__')),
             done=count(Ticket.COMPLETED, today('tickets__completed_at')),
         ).order_by('name'),
-        lambda d: [d.name, d.waiting, d.called, d.serving, d.done],
+        lambda d: [
+            d.name, d.waiting, d.called, d.serving, d.late, d.done,
+        ],
     )
 
 
@@ -170,6 +174,20 @@ def admin(user):
         stat('Active Staff', User.objects.filter(is_active=True).count()),
     ], [
         department_table('Department Queues'),
+        table(
+            'Open Visits Without a Queue Ticket',
+            ['Visit', 'Patient', 'Registered'],
+            Visit.objects.filter(
+                ~Exists(QueueTicket.objects.filter(
+                    visit=OuterRef('pk'), status__in=ACTIVE_TICKETS)),
+                ~Exists(EmergencyCase.objects.open().filter(
+                    visit=OuterRef('pk'))),
+                status=Visit.Status.OPEN,
+            ).select_related('patient').order_by('visit_date'),
+            lambda v: [v.visit_number, name(v.patient), v.visit_date],
+            link=lambda v: reverse(
+                'visit_detail', args=[v.patient_id, v.pk]),
+        ),
         table(
             'Staff Accounts by Role', ['Role', 'Active', 'Inactive'],
             User.objects.order_by().values('role').annotate(
@@ -262,6 +280,8 @@ def nurse(user):
 
     return [
         stat('Awaiting Assessment', waiting + called, worklist),
+        stat('Delayed Patients', tickets.filter(delayed()).count(),
+             worklist),
         stat('Being Assessed', assessing, worklist),
         stat('Assessments Completed Today', done.count()),
         stat('Open Emergencies', EmergencyCase.objects.open().count(),
@@ -313,6 +333,8 @@ def doctor(user):
         page = reverse('clinical:consultation_dashboard')
         stats += [
             stat('Awaiting Consultation', waiting + called, page),
+            stat('Delayed Patients', tickets.filter(delayed()).count(),
+                 page),
             stat('Under Consultation', serving, page),
         ]
         columns = ['Ticket', 'Patient', 'Priority', 'Status', 'Arrived']
@@ -599,6 +621,7 @@ def queue_manager(user):
     return [
         stat('Waiting Patients', waiting, page),
         stat('Called Patients', called, page),
+        stat('Delayed Patients', tickets.filter(delayed()).count(), page),
         stat('Receiving Service', serving, page),
         stat('Completed Today', completed.count()),
         stat('Average Waiting Today', format_duration(times['waiting'])),

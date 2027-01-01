@@ -20,6 +20,12 @@ urlpatterns = [
     ),
 
     path(
+        '<uuid:patient_pk>/visits/<uuid:visit_pk>/close/',
+        views.visit_close,
+        name='visit_close',
+    ),
+
+    path(
         '<uuid:pk>/history/',
         views.patient_history,
         name='patient_history',
